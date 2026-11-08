@@ -1,4 +1,4 @@
-# Final Proposal
+# Project Proposal
 
 ## 1. Motivation
 

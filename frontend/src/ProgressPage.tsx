@@ -1,27 +1,47 @@
 
 import { useEffect, useState } from "react";
+import JobDetails from "./JobDetails";
+import type { Job, StageEvent } from "./JobDetails";
 import "./Trackly.css";
 
-type StageEvent = {
+type ApiStageEvent = {
+  id: number;
   stage: string;
   date: string;
 };
 
-type Job = {
+type ApiStageDefinition = {
+  id: number;
+  name: string;
+  jobId: number | null;
+};
+
+type ApiJob = {
   id: number;
   company: string;
   title: string;
-  location: string;
-  category: string;
-  industry?: string;
-  salary?: string;
-  deadline?: string;
-  applicationUrl?: string;
-  description?: string;
+  location: string | null;
+  category: string | null;
+  industry: string | null;
+  salary: string | null;
+  deadline: string | null;
+  applicationUrl: string | null;
+  description: string | null;
   stage: string;
-  customStages: string[];
-  history: StageEvent[];
   notes: string;
+  stageEvents: ApiStageEvent[];
+  stageDefinitions: ApiStageDefinition[];
+};
+
+type Analytics = {
+  totalSubmitted: number;
+  awaitingResponse: number;
+  onlineAssessment: number;
+  interviewing: number;
+  offers: number;
+  rejected: number;
+  oaInvitationRate: number;
+  interviewInvitationRate: number;
 };
 
 const DEFAULT_STAGES = [
@@ -36,114 +56,69 @@ const DEFAULT_STAGES = [
   "Rejected",
 ];
 
-const SAMPLE_JOBS: Job[] = [
-  {
-    id: 1,
-    company: "Maple Labs",
-    title: "Frontend Developer · New Grad",
-    location: "Toronto",
-    category: "Software Development",
-    salary: "$75k–90k",
-    deadline: "2026-11-20",
-    stage: "Planned",
-    customStages: [],
-    history: [{ stage: "Planned", date: "2026-11-02" }],
-    notes: "Check portfolio before applying.",
-  },
-  {
-    id: 2,
-    company: "Cedar Studio",
-    title: "Software Engineer",
-    location: "Remote",
-    category: "Software Development",
-    salary: "$80k–100k",
-    deadline: "2026-11-12",
-    stage: "Second Interview",
-    customStages: [],
-    history: [
-      { stage: "Planned", date: "2026-10-25" },
-      { stage: "Applied", date: "2026-10-27" },
-      { stage: "Online Assessment", date: "2026-10-30" },
-      { stage: "First Interview", date: "2026-11-03" },
-      { stage: "Second Interview", date: "2026-11-06" },
-    ],
-    notes: "Review database relationships and API design.",
-  },
-  {
-    id: 3,
-    company: "Aurora Financial",
-    title: "Technology Analyst",
-    location: "Toronto",
-    category: "FinTech",
-    salary: "$75k–90k",
-    deadline: "2026-11-15",
-    stage: "Online Assessment",
-    customStages: [],
-    history: [
-      { stage: "Applied", date: "2026-11-01" },
-      { stage: "Online Assessment", date: "2026-11-05" },
-    ],
-    notes: "Assessment includes SQL and basic algorithms.",
-  },
-  {
-    id: 4,
-    company: "Pine Digital",
-    title: "Product Analyst",
-    location: "Vancouver",
-    category: "Data Analytics",
-    stage: "Applied",
-    customStages: [],
-    history: [{ stage: "Applied", date: "2026-11-04" }],
-    notes: "Applied through the company website.",
-  },
-  {
-    id: 5,
-    company: "Summit Tech",
-    title: "Junior Developer",
-    location: "Remote",
-    category: "Software Development",
-    stage: "Offer",
-    customStages: [],
-    history: [
-      { stage: "Applied", date: "2026-10-16" },
-      { stage: "First Interview", date: "2026-10-23" },
-      { stage: "Offer", date: "2026-11-05" },
-    ],
-    notes: "Offer received. Review onboarding information.",
-  },
-  {
-    id: 6,
-    company: "Clearwater Co.",
-    title: "Business Analyst",
-    location: "Toronto",
-    category: "Data Analytics",
-    stage: "Rejected",
-    customStages: [],
-    history: [
-      { stage: "Applied", date: "2026-10-21" },
-      { stage: "Rejected", date: "2026-11-02" },
-    ],
-    notes: "Keep this application for future reference.",
-  },
-];
+function mapJob(job: ApiJob): Job {
+  return {
+    id: job.id,
+    company: job.company,
+    title: job.title,
+    location: job.location ?? "",
+    category: job.category ?? "",
+    industry: job.industry ?? undefined,
+    salary: job.salary ?? undefined,
+    deadline: job.deadline?.slice(0, 10),
+    applicationUrl: job.applicationUrl ?? undefined,
+    description: job.description ?? undefined,
+    stage: job.stage,
+    notes: job.notes ?? "",
+    customStages: job.stageDefinitions.map(
+      (definition) => definition.name
+    ),
+    history: job.stageEvents.map((event) => ({
+      id: event.id,
+      stage: event.stage,
+      date: event.date.slice(0, 10),
+    })),
+  };
+}
 
-const STORAGE_KEY = "trackly-progress-local-v1";
+async function apiRequest<T>(
+  path: string,
+  options?: RequestInit
+): Promise<T> {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+  });
 
-function loadJobs(): Job[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed as Job[];
-    }
-  } catch {
-    // Fall back to demo data if storage is unavailable.
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(
+      result?.error ??
+        `Request failed with status ${response.status}`
+    );
   }
-  return SAMPLE_JOBS;
+
+  return response.json() as Promise<T>;
 }
 
 function today() {
   return new Date().toLocaleDateString("en-CA");
+}
+
+function validDate(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return false;
+  }
+
+  const parsed = new Date(`${date}T00:00:00Z`);
+
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === date
+  );
 }
 
 function isInterview(stage: string) {
@@ -158,25 +133,95 @@ function stageColor(stage: string) {
   return "";
 }
 
+function errorMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "An unexpected error occurred.";
+}
+
 function ProgressPage() {
-  const [jobs, setJobs] = useState<Job[]>(loadJobs);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [analytics, setAnalytics] =
+    useState<Analytics | null>(null);
+
+  const [selectedId, setSelectedId] =
+    useState<number | null>(null);
+
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
   const [sort, setSort] = useState("default");
+
   const [draftNotes, setDraftNotes] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
+  // Load applications from PostgreSQL.
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
-    } catch {
-      // Backend persistence will replace this later.
-    }
-  }, [jobs]);
+    let cancelled = false;
 
-  const selectedJob = jobs.find((job) => job.id === selectedId);
+    async function loadApplications() {
+      try {
+        const [jobData, analyticsData] =
+          await Promise.all([
+            apiRequest<ApiJob[]>("/api/progress"),
+            apiRequest<Analytics>(
+              "/api/progress/analytics"
+            ),
+          ]);
+
+        if (!cancelled) {
+          setJobs(jobData.map(mapJob));
+          setAnalytics(analyticsData);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(errorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadApplications();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedJob = jobs.find(
+    (job) => job.id === selectedId
+  );
+
+  async function refreshApplications() {
+    const [jobData, analyticsData] =
+      await Promise.all([
+        apiRequest<ApiJob[]>("/api/progress"),
+        apiRequest<Analytics>(
+          "/api/progress/analytics"
+        ),
+      ]);
+
+    setJobs(jobData.map(mapJob));
+    setAnalytics(analyticsData);
+  }
+
+  function updateJob(
+    jobId: number,
+    changes: Partial<Job>
+  ) {
+    setJobs((previous) =>
+      previous.map((job) =>
+        job.id === jobId
+          ? { ...job, ...changes }
+          : job
+      )
+    );
+  }
 
   function openDetails(job: Job) {
     setSelectedId(job.id);
@@ -189,16 +234,12 @@ function ProgressPage() {
     setMessage("");
   }
 
-  function updateJob(jobId: number, changes: Partial<Job>) {
-    setJobs((previous) =>
-      previous.map((job) =>
-        job.id === jobId ? { ...job, ...changes } : job
-      )
-    );
-  }
-
-  function changeStage(job: Job, newStage: string) {
-    if (newStage === job.stage) return;
+  // Change recruitment stage.
+  async function changeStage(
+    job: Job,
+    newStage: string
+  ) {
+    if (newStage === job.stage || busy) return;
 
     const date = window.prompt(
       "Effective date (YYYY-MM-DD):",
@@ -207,26 +248,42 @@ function ProgressPage() {
 
     if (date === null) return;
 
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      Number.isNaN(parsedDate.getTime()) ||
-      parsedDate.toISOString().slice(0, 10) !== date
-    ) {
-      window.alert("Please enter a valid YYYY-MM-DD date.");
+    if (!validDate(date)) {
+      window.alert(
+        "Please enter a valid YYYY-MM-DD date."
+      );
       return;
     }
 
-    updateJob(job.id, {
-      stage: newStage,
-      history: [...job.history, { stage: newStage, date }],
-    });
+    setBusy(true);
+    setMessage("");
 
-    setMessage("Application stage updated.");
+    try {
+      const result = await apiRequest<ApiJob>(
+        `/api/progress/${job.id}/stage`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            stage: newStage,
+            date,
+          }),
+        }
+      );
+
+      updateJob(job.id, mapJob(result));
+      await refreshApplications();
+      setMessage("Application stage updated.");
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function addCustomStage(job: Job) {
+  // Create a job-specific recruitment stage.
+  async function addCustomStage(job: Job) {
+    if (busy) return;
+
     const name = window.prompt(
       "Enter a custom recruitment stage:"
     )?.trim();
@@ -237,7 +294,9 @@ function ProgressPage() {
       ...DEFAULT_STAGES,
       ...job.customStages,
     ].some(
-      (stage) => stage.toLowerCase() === name.toLowerCase()
+      (stage) =>
+        stage.toLowerCase() ===
+        name.toLowerCase()
     );
 
     if (existing) {
@@ -245,7 +304,6 @@ function ProgressPage() {
       return;
     }
 
-    // Adding a stage also records the stage transition.
     const date = window.prompt(
       "Effective date (YYYY-MM-DD):",
       today()
@@ -253,49 +311,161 @@ function ProgressPage() {
 
     if (date === null) return;
 
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      Number.isNaN(parsedDate.getTime()) ||
-      parsedDate.toISOString().slice(0, 10) !== date
-    ) {
-      window.alert("Please enter a valid YYYY-MM-DD date.");
+    if (!validDate(date)) {
+      window.alert(
+        "Please enter a valid YYYY-MM-DD date."
+      );
       return;
     }
 
-    updateJob(job.id, {
-      customStages: [...job.customStages, name],
-      stage: name,
-      history: [...job.history, { stage: name, date }],
-    });
+    setBusy(true);
+    setMessage("");
 
-    setMessage("Custom stage added.");
+    try {
+      await apiRequest<ApiStageDefinition>(
+        `/api/progress/${job.id}/stages`,
+        {
+          method: "POST",
+          body: JSON.stringify({ name }),
+        }
+      );
+
+      const result = await apiRequest<ApiJob>(
+        `/api/progress/${job.id}/stage`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            stage: name,
+            date,
+          }),
+        }
+      );
+
+      updateJob(job.id, mapJob(result));
+      await refreshApplications();
+      setMessage("Custom stage added.");
+    } catch (error) {
+      try {
+        await refreshApplications();
+      } catch {
+        // Preserve existing state if refresh fails.
+      }
+
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Persist application notes.
+  async function saveNotes(job: Job) {
+    if (busy) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      await apiRequest<ApiJob>(
+        `/api/progress/${job.id}/notes`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            notes: draftNotes,
+          }),
+        }
+      );
+
+      updateJob(job.id, {
+        notes: draftNotes,
+      });
+
+      setMessage("Notes saved.");
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Edit a recorded timeline date.
+  async function editEventDate(
+    job: Job,
+    event: StageEvent
+  ) {
+    if (busy) return;
+
+    const date = window.prompt(
+      `Edit date for ${event.stage} (YYYY-MM-DD):`,
+      event.date
+    );
+
+    if (date === null || date === event.date) {
+      return;
+    }
+
+    if (!validDate(date)) {
+      window.alert(
+        "Please enter a valid YYYY-MM-DD date."
+      );
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      await apiRequest<ApiStageEvent>(
+        `/api/progress/${job.id}/events/${event.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ date }),
+        }
+      );
+
+      const updated = await apiRequest<ApiJob>(
+        `/api/progress/${job.id}`
+      );
+
+      updateJob(job.id, mapJob(updated));
+      setMessage("Timeline date updated.");
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   function stageSelector(job: Job) {
     return (
       <select
-        className={`trackly-stage ${stageColor(job.stage)}`}
+        className={`trackly-stage ${stageColor(
+          job.stage
+        )}`}
         aria-label={`Stage for ${job.company}`}
         value={job.stage}
+        disabled={busy}
         onChange={(event) => {
           const value = event.target.value;
 
           if (value === "__custom__") {
-            addCustomStage(job);
+            void addCustomStage(job);
           } else {
-            changeStage(job, value);
+            void changeStage(job, value);
           }
         }}
       >
-        {[...DEFAULT_STAGES, ...job.customStages].map(
-          (stage) => (
-            <option key={stage} value={stage}>
-              {stage}
-            </option>
-          )
-        )}
+        {[
+          ...new Set([
+            ...DEFAULT_STAGES,
+            ...job.customStages,
+            job.stage,
+          ]),
+        ].map((stage) => (
+          <option key={stage} value={stage}>
+            {stage}
+          </option>
+        ))}
+
         <option value="__custom__">
           + Add custom stage...
         </option>
@@ -303,8 +473,11 @@ function ProgressPage() {
     );
   }
 
+  // Application statistics.
   const submittedJobs = jobs.filter(
-    (job) => job.stage !== "Planned"
+    (job) =>
+      job.stage !== "Planned" ||
+      job.history.length > 0
   );
 
   const interviewing = submittedJobs.filter(
@@ -312,55 +485,74 @@ function ProgressPage() {
   ).length;
 
   const assessment = submittedJobs.filter(
-    (job) => job.stage === "Online Assessment"
+    (job) =>
+      job.stage === "Online Assessment"
   ).length;
 
-  // Use history so later interview/offer stages still
-  // count toward invitation rates.
-  const reachedOA = submittedJobs.filter((job) =>
-    job.history.some(
-      (event) => event.stage === "Online Assessment"
-    )
+  const reachedOA = submittedJobs.filter(
+    (job) =>
+      job.history.some(
+        (event) =>
+          event.stage === "Online Assessment"
+      )
   ).length;
 
-  const reachedInterview = submittedJobs.filter((job) =>
-    job.history.some((event) => isInterview(event.stage))
+  const reachedInterview = submittedJobs.filter(
+    (job) =>
+      job.history.some((event) =>
+        isInterview(event.stage)
+      )
   ).length;
 
   const rate = (count: number) =>
     submittedJobs.length
-      ? `${((count / submittedJobs.length) * 100).toFixed(1)}%`
+      ? `${(
+          (count / submittedJobs.length) *
+          100
+        ).toFixed(1)}%`
       : "0.0%";
 
   const locations = [
-    ...new Set(submittedJobs.map((job) => job.location)),
+    ...new Set(
+      submittedJobs.map((job) => job.location)
+    ),
   ].sort();
 
   const stages = [
-    ...new Set(submittedJobs.map((job) => job.stage)),
+    ...new Set(
+      submittedJobs.map((job) => job.stage)
+    ),
   ];
 
   const filteredJobs = submittedJobs
     .filter((job) => {
       const matchesSearch = (
-        job.company + " " + job.title
+        job.company +
+        " " +
+        job.title
       )
         .toLowerCase()
         .includes(search.toLowerCase());
 
       return (
         matchesSearch &&
-        (!locationFilter || job.location === locationFilter) &&
-        (!stageFilter || job.stage === stageFilter)
+        (!locationFilter ||
+          job.location === locationFilter) &&
+        (!stageFilter ||
+          job.stage === stageFilter)
       );
     })
     .sort((a, b) => {
       if (sort === "company") {
-        return a.company.localeCompare(b.company);
+        return a.company.localeCompare(
+          b.company
+        );
       }
 
       if (sort === "deadline") {
-        return (a.deadline || "9999").localeCompare(
+        return (
+          a.deadline || "9999"
+        ).localeCompare(
           b.deadline || "9999"
         );
       }
@@ -380,6 +572,7 @@ function ProgressPage() {
           <div className="trackly-nav-muted">
             ▤　Job List
           </div>
+
           <div className="trackly-nav-active">
             ◷　Application Progress
           </div>
@@ -394,178 +587,102 @@ function ProgressPage() {
 
       <main className="trackly-main">
         <div className="trackly-topline">
-          <span>Personal application workspace</span>
+          <span>
+            Personal application workspace
+          </span>
+
           <span className="trackly-demo-label">
-            Frontend development · Local data
+            Connected to PostgreSQL
           </span>
         </div>
 
+        {loading && (
+          <div className="trackly-notice">
+            Loading applications...
+          </div>
+        )}
+
+        {!loading &&
+          selectedId === null &&
+          message && (
+            <div className="trackly-notice">
+              {message}
+            </div>
+          )}
+
         {selectedJob ? (
-          <>
-            <button
-              className="trackly-back"
-              onClick={closeDetails}
-            >
-              ← Back to Application Progress
-            </button>
-
-            <div className="trackly-heading">
-              <div>
-                <h1>{selectedJob.title}</h1>
-                <p>
-                  {selectedJob.company} ·{" "}
-                  {selectedJob.location || "Location not specified"}
-                </p>
-              </div>
-
-              {stageSelector(selectedJob)}
-            </div>
-
-            {message && (
-              <div className="trackly-notice">{message}</div>
-            )}
-
-            <div className="trackly-detail-grid">
-              <div>
-                <section className="trackly-card trackly-pad">
-                  <h2>Job information</h2>
-                  <div className="trackly-divider" />
-
-                  <div className="trackly-info-grid">
-                    {[
-                      ["Company", selectedJob.company],
-                      ["Location", selectedJob.location],
-                      ["Job category", selectedJob.category],
-                      ["Industry", selectedJob.industry],
-                      ["Salary", selectedJob.salary],
-                      ["Application deadline", selectedJob.deadline],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <div className="trackly-label">
-                          {label}
-                        </div>
-                        <div>{value || "Not provided"}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="trackly-label">
-                    Job description
-                  </div>
-                  <p>
-                    {selectedJob.description ||
-                      "No description provided."}
-                  </p>
-
-                  {selectedJob.applicationUrl && (
-                    <a
-                      href={selectedJob.applicationUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open application page ↗
-                    </a>
-                  )}
-                </section>
-
-                <section className="trackly-card trackly-pad">
-                  <div className="trackly-section-title">
-                    <h2>Application timeline</h2>
-                    {stageSelector(selectedJob)}
-                  </div>
-
-                  <div className="trackly-timeline">
-                    {selectedJob.history.map((event, index) => (
-                      <div
-                        className="trackly-event"
-                        key={`${index}-${event.date}`}
-                      >
-                        <strong>{event.stage}</strong>
-                        <time>{event.date}</time>
-
-                        {index ===
-                          selectedJob.history.length - 1 && (
-                          <span className="trackly-current">
-                            Current
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
-
-              <div>
-                <section className="trackly-card trackly-pad">
-                  <h2>My notes</h2>
-                  <p className="trackly-muted">
-                    Keep preparation notes, conversations,
-                    or personal thoughts.
-                  </p>
-
-                  <textarea
-                    aria-label="Application notes"
-                    value={draftNotes}
-                    onChange={(event) =>
-                      setDraftNotes(event.target.value)
-                    }
-                    placeholder="Write anything related to this application..."
-                  />
-
-                  <button
-                    className="trackly-primary"
-                    onClick={() => {
-                      updateJob(selectedJob.id, {
-                        notes: draftNotes,
-                      });
-                      setMessage("Notes saved.");
-                    }}
-                  >
-                    Save notes
-                  </button>
-                </section>
-
-                <section className="trackly-card trackly-pad">
-                  <h2>Application attachments</h2>
-                  <p className="trackly-muted">
-                    Attachments will be connected to Monica's
-                    storage module during integration.
-                  </p>
-                </section>
-              </div>
-            </div>
-          </>
+          <JobDetails
+            job={selectedJob}
+            draftNotes={draftNotes}
+            message={message}
+            busy={busy}
+            onBack={closeDetails}
+            onNotesChange={setDraftNotes}
+            onSaveNotes={() =>
+              void saveNotes(selectedJob)
+            }
+            onEditEventDate={(event) =>
+              void editEventDate(
+                selectedJob,
+                event
+              )
+            }
+            renderStageSelector={stageSelector}
+          />
         ) : (
           <>
             <div className="trackly-heading">
               <div>
-                <h1>Application Progress</h1>
+                <h1>
+                  Application Progress
+                </h1>
+
                 <p>
-                  Follow your applications and record every
-                  step of the process.
+                  Follow your applications
+                  and record every step of
+                  the process.
                 </p>
               </div>
             </div>
 
             <div className="trackly-stats">
               {[
-                ["Total applied", submittedJobs.length],
+                [
+                  "Total applied",
+                  analytics?.totalSubmitted ??
+                    submittedJobs.length,
+                ],
                 [
                   "Awaiting response",
-                  submittedJobs.filter(
-                    (job) => job.stage === "Applied"
-                  ).length,
+                  analytics?.awaitingResponse ??
+                    submittedJobs.filter(
+                      (job) =>
+                        job.stage === "Applied"
+                    ).length,
                 ],
-                ["In assessment", assessment],
-                ["Interviewing", interviewing],
+                [
+                  "In assessment",
+                  analytics?.onlineAssessment ??
+                    assessment,
+                ],
+                [
+                  "Interviewing",
+                  analytics?.interviewing ??
+                    interviewing,
+                ],
                 [
                   "Offer",
-                  submittedJobs.filter(
-                    (job) => job.stage === "Offer"
-                  ).length,
+                  analytics?.offers ??
+                    submittedJobs.filter(
+                      (job) =>
+                        job.stage === "Offer"
+                    ).length,
                 ],
               ].map(([label, value]) => (
-                <div className="trackly-stat" key={label}>
+                <div
+                  className="trackly-stat"
+                  key={label}
+                >
                   <span>{label}</span>
                   <strong>{value}</strong>
                 </div>
@@ -588,12 +705,20 @@ function ProgressPage() {
                   aria-label="Filter by location"
                   value={locationFilter}
                   onChange={(event) =>
-                    setLocationFilter(event.target.value)
+                    setLocationFilter(
+                      event.target.value
+                    )
                   }
                 >
-                  <option value="">All locations</option>
+                  <option value="">
+                    All locations
+                  </option>
+
                   {locations.map((location) => (
-                    <option key={location}>
+                    <option
+                      key={location}
+                      value={location}
+                    >
                       {location}
                     </option>
                   ))}
@@ -603,12 +728,22 @@ function ProgressPage() {
                   aria-label="Filter by stage"
                   value={stageFilter}
                   onChange={(event) =>
-                    setStageFilter(event.target.value)
+                    setStageFilter(
+                      event.target.value
+                    )
                   }
                 >
-                  <option value="">All stages</option>
+                  <option value="">
+                    All stages
+                  </option>
+
                   {stages.map((stage) => (
-                    <option key={stage}>{stage}</option>
+                    <option
+                      key={stage}
+                      value={stage}
+                    >
+                      {stage}
+                    </option>
                   ))}
                 </select>
 
@@ -619,9 +754,17 @@ function ProgressPage() {
                     setSort(event.target.value)
                   }
                 >
-                  <option value="default">Default order</option>
-                  <option value="deadline">Deadline first</option>
-                  <option value="company">Company name</option>
+                  <option value="default">
+                    Default order
+                  </option>
+
+                  <option value="deadline">
+                    Deadline first
+                  </option>
+
+                  <option value="company">
+                    Company name
+                  </option>
                 </select>
               </div>
 
@@ -638,7 +781,9 @@ function ProgressPage() {
                 <table className="trackly-table">
                   <thead>
                     <tr>
-                      <th>Position / Company</th>
+                      <th>
+                        Position / Company
+                      </th>
                       <th>Location</th>
                       <th>Category</th>
                       <th>Deadline</th>
@@ -653,20 +798,39 @@ function ProgressPage() {
                         <td>
                           <button
                             className="trackly-role-link"
-                            onClick={() => openDetails(job)}
+                            onClick={() =>
+                              openDetails(job)
+                            }
                           >
                             {job.title}
                           </button>
-                          <small>{job.company}</small>
+                          <small>
+                            {job.company}
+                          </small>
                         </td>
-                        <td>{job.location || "—"}</td>
-                        <td>{job.category || "—"}</td>
-                        <td>{job.deadline || "—"}</td>
-                        <td>{stageSelector(job)}</td>
+
+                        <td>
+                          {job.location || "—"}
+                        </td>
+
+                        <td>
+                          {job.category || "—"}
+                        </td>
+
+                        <td>
+                          {job.deadline || "—"}
+                        </td>
+
+                        <td>
+                          {stageSelector(job)}
+                        </td>
+
                         <td>
                           <button
                             className="trackly-detail-link"
-                            onClick={() => openDetails(job)}
+                            onClick={() =>
+                              openDetails(job)
+                            }
                           >
                             View details →
                           </button>
@@ -678,34 +842,63 @@ function ProgressPage() {
 
                 {filteredJobs.length === 0 && (
                   <div className="trackly-empty">
-                    No applications match your filters.
+                    {loading
+                      ? "Loading applications..."
+                      : "No applications match your filters."}
                   </div>
                 )}
               </div>
             </div>
 
             <div className="trackly-analytics">
-              <h2>Application outcome analytics</h2>
+              <h2>
+                Application outcome analytics
+              </h2>
+
               <p className="trackly-muted">
-                Calculated from recorded stage history.
+                Calculated from recorded
+                stage history.
               </p>
 
               <div className="trackly-metrics">
                 <div>
-                  <span>OA invitation rate</span>
-                  <strong>{rate(reachedOA)}</strong>
+                  <span>
+                    OA invitation rate
+                  </span>
+
+                  <strong>
+                    {analytics
+                      ? `${(
+                          analytics.oaInvitationRate *
+                          100
+                        ).toFixed(1)}%`
+                      : rate(reachedOA)}
+                  </strong>
                 </div>
+
                 <div>
-                  <span>Interview invitation rate</span>
-                  <strong>{rate(reachedInterview)}</strong>
+                  <span>
+                    Interview invitation rate
+                  </span>
+
+                  <strong>
+                    {analytics
+                      ? `${(
+                          analytics.interviewInvitationRate *
+                          100
+                        ).toFixed(1)}%`
+                      : rate(reachedInterview)}
+                  </strong>
                 </div>
               </div>
             </div>
 
             <p className="trackly-hint">
-              Summary statistics include all submitted
-              applications. Filters only affect the table.
-              Data is currently saved in this browser.
+              Summary statistics include
+              all submitted applications.
+              Filters only affect the table.
+              Application data is stored
+              in PostgreSQL.
             </p>
           </>
         )}
@@ -715,3 +908,4 @@ function ProgressPage() {
 }
 
 export default ProgressPage;
+

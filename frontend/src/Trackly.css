@@ -516,4 +516,9 @@
       grid-template-columns: 1fr;
     }
   }
-  
+
+
+/* Spacing between timeline stage names and dates */
+.trackly-event strong {
+  margin-right: 16px;
+}

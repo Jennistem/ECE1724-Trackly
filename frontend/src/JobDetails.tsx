@@ -1,0 +1,220 @@
+
+import type { ReactNode } from "react";
+
+export type StageEvent = {
+  id: number;
+  stage: string;
+  date: string;
+};
+
+export type Job = {
+  id: number;
+  company: string;
+  title: string;
+  location: string;
+  category: string;
+  industry?: string;
+  salary?: string;
+  deadline?: string;
+  applicationUrl?: string;
+  description?: string;
+  stage: string;
+  customStages: string[];
+  history: StageEvent[];
+  notes: string;
+};
+
+type JobDetailsProps = {
+  job: Job;
+  draftNotes: string;
+  message: string;
+  busy: boolean;
+  onBack: () => void;
+  onNotesChange: (value: string) => void;
+  onSaveNotes: () => void;
+  onEditEventDate: (event: StageEvent) => void;
+  renderStageSelector: (job: Job) => ReactNode;
+};
+
+function JobDetails({
+  job,
+  draftNotes,
+  message,
+  busy,
+  onBack,
+  onNotesChange,
+  onSaveNotes,
+  onEditEventDate,
+  renderStageSelector,
+}: JobDetailsProps) {
+  return (
+    <>
+      <button
+        className="trackly-back"
+        onClick={onBack}
+      >
+        ← Back to Application Progress
+      </button>
+
+      <div className="trackly-heading">
+        <div>
+          <h1>{job.title}</h1>
+          <p>
+            {job.company} ·{" "}
+            {job.location || "Location not specified"}
+          </p>
+        </div>
+
+        {renderStageSelector(job)}
+      </div>
+
+      {message && (
+        <div className="trackly-notice">
+          {message}
+        </div>
+      )}
+
+      <div className="trackly-detail-grid">
+        <div>
+          <section className="trackly-card trackly-pad">
+            <h2>Job information</h2>
+
+            <div className="trackly-divider" />
+
+            <div className="trackly-info-grid">
+              {[
+                ["Company", job.company],
+                ["Location", job.location],
+                ["Job category", job.category],
+                ["Industry", job.industry],
+                ["Salary", job.salary],
+                ["Application deadline", job.deadline],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <div className="trackly-label">
+                    {label}
+                  </div>
+
+                  <div>
+                    {value || "Not provided"}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="trackly-label">
+              Job description
+            </div>
+
+            <p>
+              {job.description ||
+                "No description provided."}
+            </p>
+
+            {job.applicationUrl && (
+              <a
+                href={job.applicationUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open application page ↗
+              </a>
+            )}
+          </section>
+
+          <section className="trackly-card trackly-pad">
+            <div className="trackly-section-title">
+              <h2>Application timeline</h2>
+              {renderStageSelector(job)}
+            </div>
+
+            <div className="trackly-timeline">
+              {job.history.length === 0 && (
+                <p className="trackly-muted">
+                  No recruitment history recorded yet.
+                </p>
+              )}
+
+              {job.history.map((event, index) => (
+                <div
+                  className="trackly-event"
+                  key={event.id}
+                >
+                  <strong>{event.stage}</strong>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      onEditEventDate(event)
+                    }
+                    title="Click to edit this date"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "inherit",
+                      cursor: busy
+                        ? "wait"
+                        : "pointer",
+                      textDecoration: "underline",
+                      padding: 0,
+                    }}
+                  >
+                    {event.date} ✎
+                  </button>
+
+                  {index === job.history.length - 1 &&
+                    event.stage === job.stage && (
+                      <span className="trackly-current">
+                        Current
+                      </span>
+                    )}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <section className="trackly-card trackly-pad">
+            <h2>My notes</h2>
+
+            <p className="trackly-muted">
+              Keep preparation notes, conversations,
+              or personal thoughts.
+            </p>
+
+            <textarea
+              aria-label="Application notes"
+              value={draftNotes}
+              onChange={(event) =>
+                onNotesChange(event.target.value)
+              }
+              placeholder="Write anything related to this application..."
+            />
+
+            <button
+              className="trackly-primary"
+              disabled={busy}
+              onClick={onSaveNotes}
+            >
+              {busy ? "Saving..." : "Save notes"}
+            </button>
+          </section>
+
+          <section className="trackly-card trackly-pad">
+            <h2>Application attachments</h2>
+
+            <p className="trackly-muted">
+              Attachments will be connected to
+              Monica's storage module during
+              integration.
+            </p>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default JobDetails;

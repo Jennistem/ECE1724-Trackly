@@ -1,0 +1,519 @@
+
+:root {
+    font-family: -apple-system, BlinkMacSystemFont,
+      "Segoe UI", sans-serif;
+    color: #243040;
+    background: #f7f8fa;
+  }
+  
+  * {
+    box-sizing: border-box;
+  }
+  
+  body {
+    display: block;
+    margin: 0;
+    min-width: 320px;
+    background: #f7f8fa;
+  }
+  
+  #root {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+  }
+  
+  .trackly-shell {
+    display: grid;
+    grid-template-columns: 218px minmax(0, 1fr);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  
+  .trackly-shell button,
+  .trackly-shell input,
+  .trackly-shell select,
+  .trackly-shell textarea {
+    font: inherit;
+  }
+  
+  .trackly-shell button {
+    cursor: pointer;
+  }
+  
+  .trackly-sidebar {
+    background: #fff;
+    border-right: 1px solid #e0e4e9;
+    padding: 28px 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .trackly-brand {
+    font-size: 18px;
+    font-weight: 650;
+    padding: 0 12px;
+  }
+  
+  .trackly-brand small {
+    display: block;
+    color: #8a929c;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    margin: 3px 0 30px;
+  }
+  
+  .trackly-navigation {
+    display: grid;
+    gap: 7px;
+  }
+  
+  .trackly-navigation > div {
+    padding: 11px 13px;
+    border-radius: 6px;
+  }
+  
+  .trackly-nav-muted {
+    color: #657080;
+    opacity: 0.6;
+  }
+  
+  .trackly-nav-active {
+    background: #edf1f6;
+    color: #2c4866;
+    font-weight: 600;
+  }
+  
+  .trackly-sidebar-footer {
+    margin-top: auto;
+    color: #8a929c;
+    font-size: 12px;
+    padding: 12px;
+  }
+  
+  .trackly-main {
+    width: 100%;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 26px 38px 60px;
+  }
+  
+  .trackly-topline {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: #7d8793;
+    font-size: 12px;
+    margin-bottom: 32px;
+  }
+  
+  .trackly-demo-label {
+    background: #e9edf2;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  
+  .trackly-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  
+  .trackly-heading h1 {
+    color: #243040;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.6px;
+    margin: 0 0 5px;
+    line-height: 1.3;
+  }
+  
+  .trackly-heading p {
+    margin: 0;
+    color: #808b97;
+  }
+  
+  .trackly-shell h2 {
+    color: #243040;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+  }
+  
+  .trackly-card {
+    background: white;
+    border: 1px solid #e0e4e9;
+    border-radius: 8px;
+    margin-bottom: 20px;
+  }
+  
+  .trackly-pad {
+    padding: 22px;
+  }
+  
+  .trackly-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  
+  .trackly-stat {
+    background: white;
+    border: 1px solid #e0e4e9;
+    border-radius: 7px;
+    padding: 16px 20px;
+  }
+  
+  .trackly-stat span {
+    display: block;
+    color: #89929c;
+    font-size: 12px;
+  }
+  
+  .trackly-stat strong {
+    display: block;
+    font-size: 27px;
+    font-weight: 550;
+    margin-top: 5px;
+  }
+  
+  .trackly-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 16px;
+  }
+  
+  .trackly-shell input,
+  .trackly-shell select,
+  .trackly-shell textarea {
+    background: white;
+    border: 1px solid #d7dce2;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #344050;
+  }
+  
+  .trackly-filters input {
+    flex: 1;
+    min-width: 200px;
+  }
+  
+  .trackly-section-header {
+    padding: 17px 20px;
+    border-top: 1px solid #edf0f3;
+    border-bottom: 1px solid #edf0f3;
+  }
+  
+  .trackly-count {
+    font-size: 12px;
+    color: #89929c;
+    font-weight: 400;
+    margin-left: 8px;
+  }
+  
+  .trackly-table-wrap {
+    overflow-x: auto;
+  }
+  
+  .trackly-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  
+  .trackly-table th {
+    background: #fbfcfd;
+    color: #929aa5;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 11px 20px;
+    white-space: nowrap;
+  }
+  
+  .trackly-table td {
+    border-top: 1px solid #edf0f3;
+    padding: 17px 20px;
+  }
+  
+  .trackly-table td small {
+    display: block;
+    color: #8b94a0;
+    margin-top: 3px;
+  }
+  
+  .trackly-role-link,
+  .trackly-detail-link,
+  .trackly-back {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #355b80;
+    text-align: left;
+  }
+  
+  .trackly-role-link {
+    font-weight: 600 !important;
+  }
+  
+  .trackly-detail-link {
+    white-space: nowrap;
+  }
+  
+  .trackly-role-link:hover,
+  .trackly-detail-link:hover,
+  .trackly-back:hover {
+    text-decoration: underline;
+  }
+  
+  .trackly-stage {
+    font-size: 12px !important;
+    border: 1px solid #dce2e8 !important;
+    background: #f4f6f8 !important;
+    border-radius: 5px;
+    padding: 6px 9px !important;
+    max-width: 190px;
+  }
+  
+  .trackly-stage.interview {
+    background: #eef2f8 !important;
+    color: #4c6485;
+  }
+  
+  .trackly-stage.offer {
+    background: #edf5ef !important;
+    color: #50745f;
+  }
+  
+  .trackly-stage.rejected {
+    background: #f6efef !important;
+    color: #8d6868;
+  }
+  
+  .trackly-stage.custom {
+    background: #f4f0f8 !important;
+    color: #806f93;
+  }
+  
+  .trackly-empty {
+    padding: 35px;
+    color: #929ba5;
+    text-align: center;
+  }
+  
+  .trackly-analytics {
+    background: white;
+    border: 1px solid #e0e4e9;
+    border-radius: 8px;
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+  
+  .trackly-muted {
+    color: #808b97;
+    font-size: 12px;
+  }
+  
+  .trackly-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  
+  .trackly-metrics > div {
+    border: 1px solid #edf0f3;
+    border-radius: 6px;
+    padding: 16px;
+  }
+  
+  .trackly-metrics span {
+    display: block;
+    color: #89929c;
+    font-size: 12px;
+  }
+  
+  .trackly-metrics strong {
+    display: block;
+    font-size: 25px;
+    margin-top: 4px;
+  }
+  
+  .trackly-hint {
+    color: #9099a4;
+    font-size: 12px;
+  }
+  
+  .trackly-back {
+    margin-bottom: 20px;
+  }
+  
+  .trackly-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+    gap: 20px;
+  }
+  
+  .trackly-divider {
+    border-top: 1px solid #edf0f3;
+    margin: 20px 0;
+  }
+  
+  .trackly-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  
+  .trackly-label {
+    font-size: 12px;
+    color: #89929c;
+    margin-bottom: 4px;
+  }
+  
+  .trackly-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  .trackly-timeline {
+    border-left: 1px solid #d9dfe7;
+    margin: 20px 0 0 7px;
+    padding-left: 25px;
+  }
+  
+  .trackly-event {
+    position: relative;
+    padding-bottom: 25px;
+  }
+  
+  .trackly-event:last-child {
+    padding-bottom: 0;
+  }
+  
+  .trackly-event::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #9ba9b8;
+    position: absolute;
+    left: -30px;
+    top: 7px;
+  }
+  
+  .trackly-event:last-child::before {
+    background: #405c79;
+  }
+  
+  .trackly-event strong {
+    font-size: 13px;
+    font-weight: 550;
+  }
+  
+  .trackly-event time {
+    color: #89929c;
+    font-size: 12px;
+    margin-left: 12px;
+  }
+  
+  .trackly-current {
+    color: #5d7288;
+    border: 1px solid #d5dde6;
+    border-radius: 3px;
+    font-size: 11px;
+    padding: 1px 5px;
+    margin-left: 9px;
+  }
+  
+  .trackly-shell textarea {
+    display: block;
+    width: 100%;
+    min-height: 160px;
+    resize: vertical;
+    margin-bottom: 12px;
+  }
+  
+  .trackly-primary {
+    background: #354d68;
+    color: white;
+    border: 1px solid #354d68;
+    border-radius: 6px;
+    padding: 8px 14px;
+  }
+  
+  .trackly-primary:hover {
+    background: #293f59;
+  }
+  
+  .trackly-notice {
+    background: #edf5ef;
+    border: 1px solid #d5e5da;
+    color: #50745f;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+  }
+  
+  @media (max-width: 1000px) {
+    .trackly-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  
+    .trackly-detail-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  
+  @media (max-width: 700px) {
+    .trackly-shell {
+      grid-template-columns: 1fr;
+    }
+  
+    .trackly-sidebar {
+      position: static;
+      height: auto;
+      padding: 16px;
+    }
+  
+    .trackly-brand small,
+    .trackly-sidebar-footer {
+      display: none;
+    }
+  
+    .trackly-navigation {
+      display: flex;
+      margin-top: 12px;
+    }
+  
+    .trackly-main {
+      padding: 22px 18px;
+    }
+  
+    .trackly-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .trackly-heading {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  
+    .trackly-metrics {
+      grid-template-columns: 1fr;
+    }
+  }
+  

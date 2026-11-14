@@ -1,0 +1,23 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model JobRecord {
+  id             Int       @id @default(autoincrement())
+  company        String
+  title          String
+  location       String?
+  industry       String?
+  category       String?
+  salary         String?
+  deadline       DateTime? @db.Date
+  applicationUrl String?
+  description    String?
+  stage          String    @default("Planned")
+}

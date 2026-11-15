@@ -52,7 +52,8 @@ const submittedApplicationFilter = {
   ],
 };
 
-// Use the same ordering whenever returning job details.
+// Timeline events are displayed by effective date.
+// Events on the same date are ordered by event ID.
 const jobDetailsInclude = {
   stageEvents: {
     orderBy: [
@@ -232,7 +233,13 @@ router.get("/:id", async (req, res) => {
 
 // ----------------------------------------
 // PATCH /api/progress/:id/stage
-// Change current stage and record an event
+// Record a stage event.
+//
+// If its effective date is earlier than the
+// latest existing event, it is historical:
+// the current stage stays unchanged.
+//
+// Otherwise, update the current stage.
 // ----------------------------------------
 
 router.patch("/:id/stage", async (req, res) => {
@@ -277,7 +284,25 @@ router.patch("/:id/stage", async (req, res) => {
         } as const;
       }
 
-      if (job.stage === stageName) {
+      // Find the chronologically latest existing event.
+      // For equal dates, the highest ID is latest.
+      const latestEvent = await tx.stageEvent.findFirst({
+        where: { jobId: id },
+        orderBy: [
+          { date: "desc" },
+          { id: "desc" },
+        ],
+      });
+
+      const isHistorical =
+        latestEvent !== null &&
+        effectiveDate.getTime() <
+          latestEvent.date.getTime();
+
+      // Allow a historical event to use the same
+      // stage as the current stage.
+      // Only reject an unchanged current-stage update.
+      if (job.stage === stageName && !isHistorical) {
         return {
           error: "Job is already at this stage.",
         } as const;
@@ -300,10 +325,15 @@ router.patch("/:id/stage", async (req, res) => {
         } as const;
       }
 
+      // Always record the event.
+      // Only change the current stage if the event
+      // is not earlier than the existing timeline.
       const updated = await tx.jobRecord.update({
         where: { id },
         data: {
-          stage: stageName,
+          ...(isHistorical
+            ? {}
+            : { stage: stageName }),
           stageEvents: {
             create: {
               stage: stageName,
@@ -479,7 +509,10 @@ router.patch("/:id/notes", async (req, res) => {
 
 // ----------------------------------------
 // PATCH /api/progress/:id/events/:eventId
-// Edit an existing timeline event date
+// Edit an existing timeline event's date.
+//
+// Recalculate the current stage from the
+// chronologically latest event afterward.
 // ----------------------------------------
 
 router.patch(
@@ -505,28 +538,79 @@ router.patch(
     }
 
     try {
-      const event = await prisma.stageEvent.findFirst({
-        where: {
-          id: eventId,
-          jobId: id,
-        },
-      });
+      const result = await prisma.$transaction(
+        async (tx) => {
+          const job = await tx.jobRecord.findUnique({
+            where: { id },
+          });
 
-      if (!event) {
+          if (!job) {
+            return {
+              error: "Job not found.",
+            } as const;
+          }
+
+          const event = await tx.stageEvent.findFirst({
+            where: {
+              id: eventId,
+              jobId: id,
+            },
+          });
+
+          if (!event) {
+            return {
+              error: "History event not found.",
+            } as const;
+          }
+
+          const updated = await tx.stageEvent.update({
+            where: { id: eventId },
+            data: { date },
+          });
+
+          // Re-evaluate the timeline after the date edit.
+          const latestEvent =
+            await tx.stageEvent.findFirst({
+              where: { jobId: id },
+              orderBy: [
+                { date: "desc" },
+                { id: "desc" },
+              ],
+            });
+
+          const currentStage =
+            latestEvent?.stage ?? "Planned";
+
+          if (job.stage !== currentStage) {
+            await tx.jobRecord.update({
+              where: { id },
+              data: {
+                stage: currentStage,
+              },
+            });
+          }
+
+          return {
+            event: updated,
+          } as const;
+        }
+      );
+
+      if ("error" in result) {
         res.status(404).json({
-          error: "History event not found.",
+          error: result.error,
         });
         return;
       }
 
-      const updated = await prisma.stageEvent.update({
-        where: { id: eventId },
-        data: { date },
-      });
-
-      res.json(updated);
+      // Preserve the existing response shape:
+      // the frontend expects the edited event.
+      res.json(result.event);
     } catch (error) {
-      console.error("Timeline date update failed:", error);
+      console.error(
+        "Timeline date update failed:",
+        error
+      );
 
       res.status(500).json({
         error: "Failed to update timeline date.",
@@ -540,13 +624,12 @@ router.patch(
 //
 // Delete an incorrect timeline event.
 //
-// Important:
 // - The event must belong to this job.
-// - If deleting the most recently CREATED event,
-//   restore the stage from the previous event.
+// - If deleting the latest event by effective date,
+//   restore the previous chronological stage.
 // - If no events remain, restore Planned.
-// - Deleting an older event does not change
-//   the current stage.
+// - Deleting an older event leaves the current
+//   stage unchanged.
 // - The operation is atomic.
 // ----------------------------------------
 
@@ -589,13 +672,15 @@ router.delete(
             } as const;
           }
 
-          // Event IDs reflect the order in which
-          // transitions were recorded. Effective dates
-          // can be edited independently.
+          // Determine the latest event by effective date,
+          // not by the order in which it was recorded.
           const latestEvent =
             await tx.stageEvent.findFirst({
               where: { jobId: id },
-              orderBy: { id: "desc" },
+              orderBy: [
+                { date: "desc" },
+                { id: "desc" },
+              ],
             });
 
           const deletingLatest =
@@ -607,15 +692,17 @@ router.delete(
           });
 
           if (deletingLatest) {
-            // Find the previous recorded transition.
+            // Restore the chronologically latest
+            // remaining event, or Planned if empty.
             const previousEvent =
               await tx.stageEvent.findFirst({
                 where: { jobId: id },
-                orderBy: { id: "desc" },
+                orderBy: [
+                  { date: "desc" },
+                  { id: "desc" },
+                ],
               });
 
-            // If the timeline is empty, the job
-            // returns to its original Planned state.
             await tx.jobRecord.update({
               where: { id },
               data: {
@@ -624,7 +711,6 @@ router.delete(
             });
           }
 
-          // Return the updated job and timeline.
           const updated =
             await tx.jobRecord.findUnique({
               where: { id },
@@ -640,15 +726,9 @@ router.delete(
       );
 
       if ("error" in result) {
-        res
-          .status(
-            result.error === "Job not found."
-              ? 404
-              : 404
-          )
-          .json({
-            error: result.error,
-          });
+        res.status(404).json({
+          error: result.error,
+        });
         return;
       }
 
@@ -659,7 +739,10 @@ router.delete(
         job: result.job,
       });
     } catch (error) {
-      console.error("Timeline event deletion failed:", error);
+      console.error(
+        "Timeline event deletion failed:",
+        error
+      );
 
       res.status(500).json({
         error: "Failed to delete timeline event.",
@@ -669,4 +752,3 @@ router.delete(
 );
 
 export default router;
-

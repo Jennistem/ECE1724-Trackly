@@ -49,12 +49,15 @@ function JobDetails({
   onDeleteEvent,
   renderStageSelector,
 }: JobDetailsProps) {
-  // Timeline is displayed by effective date, but
-  // event IDs represent the order changes were recorded.
+  // Identify the current stage by effective date.
+  // If two events share the same date, the higher ID
+  // is considered the later event.
   const latestEventId =
-    job.history.length > 0
-      ? Math.max(...job.history.map((event) => event.id))
-      : null;
+    [...job.history].sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        b.id - a.id
+    )[0]?.id ?? null;
 
   return (
     <>
@@ -257,4 +260,3 @@ function JobDetails({
 }
 
 export default JobDetails;
-

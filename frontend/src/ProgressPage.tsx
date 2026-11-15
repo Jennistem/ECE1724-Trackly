@@ -52,6 +52,12 @@ type PendingStageChange = {
   toStage: string;
 };
 
+type PendingHistoricalEvent = {
+  jobId: number;
+  stage: string;
+  date: string;
+};
+
 const DEFAULT_STAGES = [
   "Planned",
   "Applied",
@@ -152,8 +158,7 @@ function errorMessage(error: unknown) {
     : "An unexpected error occurred.";
 }
 
-// Only compare stages with a clear sequence.
-// Rejected and custom stages are not ranked.
+// Rejected and custom stages have no fixed rank.
 function isBackwardChange(
   currentStage: string,
   nextStage: string
@@ -179,6 +184,14 @@ function isBackwardChange(
   );
 }
 
+function latestTimelineEvent(job: Job) {
+  return [...job.history].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      b.id - a.id
+  )[0];
+}
+
 function ProgressPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [analytics, setAnalytics] =
@@ -199,6 +212,9 @@ function ProgressPage() {
 
   const [pendingStageChange, setPendingStageChange] =
     useState<PendingStageChange | null>(null);
+
+  const [pendingHistoricalEvent, setPendingHistoricalEvent] =
+    useState<PendingHistoricalEvent | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -276,7 +292,46 @@ function ProgressPage() {
     setMessage("");
   }
 
-  // Perform a stage change after any confirmation.
+  // Save a stage event after any required confirmation.
+  async function saveStageChange(
+    job: Job,
+    newStage: string,
+    date: string
+  ) {
+    if (busy) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const result = await apiRequest<ApiJob>(
+        `/api/progress/${job.id}/stage`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            stage: newStage,
+            date,
+          }),
+        }
+      );
+
+      updateJob(job.id, mapJob(result));
+      await refreshApplications();
+
+      setMessage(
+        result.stage === newStage
+          ? "Application stage updated."
+          : "Historical event added. Current stage unchanged."
+      );
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Keep the existing native date prompt.
+  // Ask for confirmation when entering a historical event.
   async function recordStageChange(
     job: Job,
     newStage: string
@@ -297,33 +352,21 @@ function ProgressPage() {
       return;
     }
 
-    setBusy(true);
-    setMessage("");
+    const latestEvent = latestTimelineEvent(job);
 
-    try {
-      const result = await apiRequest<ApiJob>(
-        `/api/progress/${job.id}/stage`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({
-            stage: newStage,
-            date,
-          }),
-        }
-      );
-
-      updateJob(job.id, mapJob(result));
-      await refreshApplications();
-
-      setMessage("Application stage updated.");
-    } catch (error) {
-      window.alert(errorMessage(error));
-    } finally {
-      setBusy(false);
+    if (latestEvent && date < latestEvent.date) {
+      setPendingHistoricalEvent({
+        jobId: job.id,
+        stage: newStage,
+        date,
+      });
+      return;
     }
+
+    await saveStageChange(job, newStage, date);
   }
 
-  // Decide whether the change needs confirmation.
+  // Preserve the existing backward-stage confirmation.
   function requestStageChange(
     job: Job,
     newStage: string
@@ -359,6 +402,26 @@ function ProgressPage() {
     }
   }
 
+  function confirmHistoricalEvent() {
+    if (!pendingHistoricalEvent || busy) return;
+
+    const pending = pendingHistoricalEvent;
+
+    const job = jobs.find(
+      (item) => item.id === pending.jobId
+    );
+
+    setPendingHistoricalEvent(null);
+
+    if (job) {
+      void saveStageChange(
+        job,
+        pending.stage,
+        pending.date
+      );
+    }
+  }
+
   function correctStageMistake() {
     if (!pendingStageChange || busy) return;
 
@@ -377,7 +440,6 @@ function ProgressPage() {
       "event from the Application timeline below."
     );
 
-    // Wait until React has rendered Job Details.
     window.setTimeout(() => {
       document
         .getElementById("application-timeline")
@@ -426,6 +488,26 @@ function ProgressPage() {
       return;
     }
 
+    const latestEvent = latestTimelineEvent(job);
+
+    // Warn before creating the custom stage if it is historical.
+    if (
+      latestEvent &&
+      date < latestEvent.date
+    ) {
+      const confirmed = window.confirm(
+        "Add historical event?\n\n" +
+        "The date you selected is earlier than your " +
+        "current stage's date.\n\n" +
+        "This will add a historical event to your " +
+        "timeline without changing your current " +
+        "application stage.\n\n" +
+        "Do you want to continue?"
+      );
+
+      if (!confirmed) return;
+    }
+
     setBusy(true);
     setMessage("");
 
@@ -452,7 +534,11 @@ function ProgressPage() {
       updateJob(job.id, mapJob(result));
       await refreshApplications();
 
-      setMessage("Custom stage added.");
+      setMessage(
+        result.stage === name
+          ? "Custom stage added."
+          : "Historical custom stage added. Current stage unchanged."
+      );
     } catch (error) {
       try {
         await refreshApplications();
@@ -536,6 +622,8 @@ function ProgressPage() {
       );
 
       updateJob(job.id, mapJob(updated));
+      await refreshApplications();
+
       setMessage("Timeline date updated.");
     } catch (error) {
       window.alert(errorMessage(error));
@@ -551,21 +639,15 @@ function ProgressPage() {
   ) {
     if (busy) return;
 
-    const latestEventId =
-      job.history.length > 0
-        ? Math.max(
-            ...job.history.map((item) => item.id)
-          )
-        : null;
-
+    const latestEvent = latestTimelineEvent(job);
     const deletingLatest =
-      event.id === latestEventId;
+      event.id === latestEvent?.id;
 
     const warning = deletingLatest
-      ? "This is the most recently recorded stage " +
-        "change. Deleting it will restore the " +
-        "previous recorded stage (or Planned if " +
-        "no events remain)."
+      ? "This is the latest event by effective date. " +
+        "Deleting it will restore the previous " +
+        "chronological stage (or Planned if no " +
+        "events remain)."
       : "This is an older timeline event. " +
         "Deleting it will not change the " +
         "current recruitment stage.";
@@ -602,8 +684,6 @@ function ProgressPage() {
         "Application statistics have been updated."
       );
     } catch (error) {
-      // Refresh even if a post-deletion refresh failed,
-      // so the next action uses current server data.
       try {
         await refreshApplications();
       } catch {
@@ -698,11 +778,7 @@ function ProgressPage() {
     ),
   ].sort();
 
-  const stages = [
-    ...new Set(
-      submittedJobs.map((job) => job.stage)
-    ),
-  ];
+  const stages = DEFAULT_STAGES;
 
   const filteredJobs = submittedJobs
     .filter((job) => {
@@ -1072,6 +1148,7 @@ function ProgressPage() {
         )}
       </main>
 
+      {/* Existing backward-stage correction dialog */}
       {pendingStageChange && (
         <div
           className="trackly-modal-overlay"
@@ -1156,10 +1233,68 @@ function ProgressPage() {
           </div>
         </div>
       )}
+
+      {/* New historical-event confirmation dialog */}
+      {pendingHistoricalEvent && (
+        <div
+          className="trackly-modal-overlay"
+          role="presentation"
+        >
+          <div
+            className="trackly-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="historical-modal-title"
+            aria-describedby="historical-modal-description"
+          >
+            <h2 id="historical-modal-title">
+              Add historical event?
+            </h2>
+
+            <p id="historical-modal-description">
+              The date you selected is earlier than
+              your current stage's date.
+            </p>
+
+            <p>
+              This will add a historical event to your
+              timeline{" "}
+              <strong>
+                without changing your current
+                application stage
+              </strong>
+              .
+            </p>
+
+            <p>
+              Do you want to continue?
+            </p>
+
+            <div className="trackly-modal-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  setPendingHistoricalEvent(null)
+                }
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="trackly-primary"
+                disabled={busy}
+                onClick={confirmHistoricalEvent}
+              >
+                Add Event
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export default ProgressPage;
-
-

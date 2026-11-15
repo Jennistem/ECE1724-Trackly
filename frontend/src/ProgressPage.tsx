@@ -44,6 +44,14 @@ type Analytics = {
   interviewInvitationRate: number;
 };
 
+type PendingStageChange = {
+  jobId: number;
+  company: string;
+  title: string;
+  fromStage: string;
+  toStage: string;
+};
+
 const DEFAULT_STAGES = [
   "Planned",
   "Applied",
@@ -105,7 +113,12 @@ async function apiRequest<T>(
 }
 
 function today() {
-  return new Date().toLocaleDateString("en-CA");
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }
 
 function validDate(date: string) {
@@ -139,6 +152,33 @@ function errorMessage(error: unknown) {
     : "An unexpected error occurred.";
 }
 
+// Only compare stages with a clear sequence.
+// Rejected and custom stages are not ranked.
+function isBackwardChange(
+  currentStage: string,
+  nextStage: string
+) {
+  const sequence = [
+    "Planned",
+    "Applied",
+    "Online Assessment",
+    "Interview",
+    "First Interview",
+    "Second Interview",
+    "HR Interview",
+    "Offer",
+  ];
+
+  const currentIndex = sequence.indexOf(currentStage);
+  const nextIndex = sequence.indexOf(nextStage);
+
+  return (
+    currentIndex !== -1 &&
+    nextIndex !== -1 &&
+    nextIndex < currentIndex
+  );
+}
+
 function ProgressPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [analytics, setAnalytics] =
@@ -157,7 +197,9 @@ function ProgressPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // Load applications from PostgreSQL.
+  const [pendingStageChange, setPendingStageChange] =
+    useState<PendingStageChange | null>(null);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -234,8 +276,8 @@ function ProgressPage() {
     setMessage("");
   }
 
-  // Change recruitment stage.
-  async function changeStage(
+  // Perform a stage change after any confirmation.
+  async function recordStageChange(
     job: Job,
     newStage: string
   ) {
@@ -272,12 +314,78 @@ function ProgressPage() {
 
       updateJob(job.id, mapJob(result));
       await refreshApplications();
+
       setMessage("Application stage updated.");
     } catch (error) {
       window.alert(errorMessage(error));
     } finally {
       setBusy(false);
     }
+  }
+
+  // Decide whether the change needs confirmation.
+  function requestStageChange(
+    job: Job,
+    newStage: string
+  ) {
+    if (newStage === job.stage || busy) return;
+
+    if (isBackwardChange(job.stage, newStage)) {
+      setPendingStageChange({
+        jobId: job.id,
+        company: job.company,
+        title: job.title,
+        fromStage: job.stage,
+        toStage: newStage,
+      });
+      return;
+    }
+
+    void recordStageChange(job, newStage);
+  }
+
+  function confirmRecordChange() {
+    if (!pendingStageChange || busy) return;
+
+    const job = jobs.find(
+      (item) => item.id === pendingStageChange.jobId
+    );
+
+    const nextStage = pendingStageChange.toStage;
+    setPendingStageChange(null);
+
+    if (job) {
+      void recordStageChange(job, nextStage);
+    }
+  }
+
+  function correctStageMistake() {
+    if (!pendingStageChange || busy) return;
+
+    const job = jobs.find(
+      (item) => item.id === pendingStageChange.jobId
+    );
+
+    setPendingStageChange(null);
+
+    if (!job) return;
+
+    openDetails(job);
+
+    setMessage(
+      "To correct a mistake, delete the incorrect " +
+      "event from the Application timeline below."
+    );
+
+    // Wait until React has rendered Job Details.
+    window.setTimeout(() => {
+      document
+        .getElementById("application-timeline")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    }, 100);
   }
 
   // Create a job-specific recruitment stage.
@@ -343,6 +451,7 @@ function ProgressPage() {
 
       updateJob(job.id, mapJob(result));
       await refreshApplications();
+
       setMessage("Custom stage added.");
     } catch (error) {
       try {
@@ -357,7 +466,7 @@ function ProgressPage() {
     }
   }
 
-  // Persist application notes.
+  // Save application notes.
   async function saveNotes(job: Job) {
     if (busy) return;
 
@@ -387,7 +496,7 @@ function ProgressPage() {
     }
   }
 
-  // Edit a recorded timeline date.
+  // Edit an existing timeline date.
   async function editEventDate(
     job: Job,
     event: StageEvent
@@ -435,6 +544,78 @@ function ProgressPage() {
     }
   }
 
+  // Delete one incorrect timeline event.
+  async function deleteEvent(
+    job: Job,
+    event: StageEvent
+  ) {
+    if (busy) return;
+
+    const latestEventId =
+      job.history.length > 0
+        ? Math.max(
+            ...job.history.map((item) => item.id)
+          )
+        : null;
+
+    const deletingLatest =
+      event.id === latestEventId;
+
+    const warning = deletingLatest
+      ? "This is the most recently recorded stage " +
+        "change. Deleting it will restore the " +
+        "previous recorded stage (or Planned if " +
+        "no events remain)."
+      : "This is an older timeline event. " +
+        "Deleting it will not change the " +
+        "current recruitment stage.";
+
+    const confirmed = window.confirm(
+      `Delete this timeline event?\n\n` +
+        `${event.stage} — ${event.date}\n\n` +
+        `${warning}\n\n` +
+        `This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      await apiRequest<{
+        message: string;
+        deletedEventId: number;
+        restoredStage: boolean;
+        job: ApiJob;
+      }>(
+        `/api/progress/${job.id}/events/${event.id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      await refreshApplications();
+
+      setMessage(
+        "Timeline event deleted. " +
+        "Application statistics have been updated."
+      );
+    } catch (error) {
+      // Refresh even if a post-deletion refresh failed,
+      // so the next action uses current server data.
+      try {
+        await refreshApplications();
+      } catch {
+        // Keep the original error visible.
+      }
+
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function stageSelector(job: Job) {
     return (
       <select
@@ -450,7 +631,7 @@ function ProgressPage() {
           if (value === "__custom__") {
             void addCustomStage(job);
           } else {
-            void changeStage(job, value);
+            requestStageChange(job, value);
           }
         }}
       >
@@ -473,7 +654,7 @@ function ProgressPage() {
     );
   }
 
-  // Application statistics.
+  // Summary statistics and filtering.
   const submittedJobs = jobs.filter(
     (job) =>
       job.stage !== "Planned" ||
@@ -485,8 +666,7 @@ function ProgressPage() {
   ).length;
 
   const assessment = submittedJobs.filter(
-    (job) =>
-      job.stage === "Online Assessment"
+    (job) => job.stage === "Online Assessment"
   ).length;
 
   const reachedOA = submittedJobs.filter(
@@ -527,9 +707,7 @@ function ProgressPage() {
   const filteredJobs = submittedJobs
     .filter((job) => {
       const matchesSearch = (
-        job.company +
-        " " +
-        job.title
+        job.company + " " + job.title
       )
         .toLowerCase()
         .includes(search.toLowerCase());
@@ -544,15 +722,11 @@ function ProgressPage() {
     })
     .sort((a, b) => {
       if (sort === "company") {
-        return a.company.localeCompare(
-          b.company
-        );
+        return a.company.localeCompare(b.company);
       }
 
       if (sort === "deadline") {
-        return (
-          a.deadline || "9999"
-        ).localeCompare(
+        return (a.deadline || "9999").localeCompare(
           b.deadline || "9999"
         );
       }
@@ -627,20 +801,23 @@ function ProgressPage() {
                 event
               )
             }
+            onDeleteEvent={(event) =>
+              void deleteEvent(
+                selectedJob,
+                event
+              )
+            }
             renderStageSelector={stageSelector}
           />
         ) : (
           <>
             <div className="trackly-heading">
               <div>
-                <h1>
-                  Application Progress
-                </h1>
+                <h1>Application Progress</h1>
 
                 <p>
-                  Follow your applications
-                  and record every step of
-                  the process.
+                  Follow your applications and
+                  record every step of the process.
                 </p>
               </div>
             </div>
@@ -656,8 +833,7 @@ function ProgressPage() {
                   "Awaiting response",
                   analytics?.awaitingResponse ??
                     submittedJobs.filter(
-                      (job) =>
-                        job.stage === "Applied"
+                      (job) => job.stage === "Applied"
                     ).length,
                 ],
                 [
@@ -674,8 +850,7 @@ function ProgressPage() {
                   "Offer",
                   analytics?.offers ??
                     submittedJobs.filter(
-                      (job) =>
-                        job.stage === "Offer"
+                      (job) => job.stage === "Offer"
                     ).length,
                 ],
               ].map(([label, value]) => (
@@ -781,9 +956,7 @@ function ProgressPage() {
                 <table className="trackly-table">
                   <thead>
                     <tr>
-                      <th>
-                        Position / Company
-                      </th>
+                      <th>Position / Company</th>
                       <th>Location</th>
                       <th>Category</th>
                       <th>Deadline</th>
@@ -804,6 +977,7 @@ function ProgressPage() {
                           >
                             {job.title}
                           </button>
+
                           <small>
                             {job.company}
                           </small>
@@ -842,9 +1016,7 @@ function ProgressPage() {
 
                 {filteredJobs.length === 0 && (
                   <div className="trackly-empty">
-                    {loading
-                      ? "Loading applications..."
-                      : "No applications match your filters."}
+                    No applications match your filters.
                   </div>
                 )}
               </div>
@@ -856,15 +1028,12 @@ function ProgressPage() {
               </h2>
 
               <p className="trackly-muted">
-                Calculated from recorded
-                stage history.
+                Calculated from recorded stage history.
               </p>
 
               <div className="trackly-metrics">
                 <div>
-                  <span>
-                    OA invitation rate
-                  </span>
+                  <span>OA invitation rate</span>
 
                   <strong>
                     {analytics
@@ -894,18 +1063,103 @@ function ProgressPage() {
             </div>
 
             <p className="trackly-hint">
-              Summary statistics include
-              all submitted applications.
-              Filters only affect the table.
-              Application data is stored
-              in PostgreSQL.
+              Summary statistics include all
+              submitted applications. Filters only
+              affect the table. Application data
+              is stored in PostgreSQL.
             </p>
           </>
         )}
       </main>
+
+      {pendingStageChange && (
+        <div
+          className="trackly-modal-overlay"
+          role="presentation"
+        >
+          <div
+            className="trackly-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="trackly-modal-title"
+            aria-describedby="trackly-modal-description"
+          >
+            <h2 id="trackly-modal-title">
+              Move to an earlier stage?
+            </h2>
+
+            <p className="trackly-muted">
+              {pendingStageChange.company} ·{" "}
+              {pendingStageChange.title}
+            </p>
+
+            <p id="trackly-modal-description">
+              You're changing the stage from{" "}
+              <strong>
+                {pendingStageChange.fromStage}
+              </strong>{" "}
+              to{" "}
+              <strong>
+                {pendingStageChange.toStage}
+              </strong>
+              .
+            </p>
+
+            <div className="trackly-modal-options">
+              <div>
+                <strong>Record change</strong>
+                <p>
+                  Add a new timeline event. Previous
+                  events remain in the history and
+                  continue contributing to analytics.
+                </p>
+              </div>
+
+              <div>
+                <strong>Correct mistake</strong>
+                <p>
+                  Open Job Details to delete an
+                  incorrect timeline event instead.
+                  No new stage will be recorded.
+                </p>
+              </div>
+            </div>
+
+            <div className="trackly-modal-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  setPendingStageChange(null)
+                }
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={correctStageMistake}
+              >
+                Correct mistake
+              </button>
+
+              <button
+                type="button"
+                className="trackly-primary"
+                disabled={busy}
+                onClick={confirmRecordChange}
+              >
+                Record change
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export default ProgressPage;
+
 

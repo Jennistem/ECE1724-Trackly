@@ -19,7 +19,9 @@ const DEFAULT_STAGES = [
 function validId(value: string | undefined): number | null {
   const id = Number(value);
 
-  return Number.isInteger(id) && id > 0 && id <= 2147483647
+  return Number.isInteger(id) &&
+    id > 0 &&
+    id <= 2147483647
     ? id
     : null;
 }
@@ -40,9 +42,9 @@ function validDate(value: unknown): Date | null {
   return date;
 }
 
-// Include jobs with a non-Planned stage OR recorded history.
-// This prevents applications from disappearing when their
-// current stage is changed back to Planned.
+// Jobs with recorded application activity.
+// A job remains visible if it moves back to Planned
+// but still has historical events.
 const submittedApplicationFilter = {
   OR: [
     { stage: { not: "Planned" } },
@@ -50,158 +52,196 @@ const submittedApplicationFilter = {
   ],
 };
 
+// Use the same ordering whenever returning job details.
+const jobDetailsInclude = {
+  stageEvents: {
+    orderBy: [
+      { date: "asc" as const },
+      { id: "asc" as const },
+    ],
+  },
+  stageDefinitions: {
+    orderBy: { id: "asc" as const },
+  },
+};
+
 // ----------------------------------------
 // GET /api/progress
-// List applications with history and stages
+// List submitted applications
 // ----------------------------------------
 
 router.get("/", async (_req, res) => {
-  const jobs = await prisma.jobRecord.findMany({
-    where: submittedApplicationFilter,
-    include: {
-      stageEvents: {
-        orderBy: [
-          { date: "asc" },
-          { id: "asc" },
-        ],
-      },
-      stageDefinitions: {
-        orderBy: { id: "asc" },
-      },
-    },
-    orderBy: { id: "asc" },
-  });
+  try {
+    const jobs = await prisma.jobRecord.findMany({
+      where: submittedApplicationFilter,
+      include: jobDetailsInclude,
+      orderBy: { id: "asc" },
+    });
 
-  res.json(jobs);
+    res.json(jobs);
+  } catch (error) {
+    console.error("Failed to load applications:", error);
+
+    res.status(500).json({
+      error: "Failed to load applications.",
+    });
+  }
 });
 
 // ----------------------------------------
 // GET /api/progress/analytics
-// Calculate application statistics
+// Calculate statistics from recorded history
 // ----------------------------------------
 
 router.get("/analytics", async (_req, res) => {
-  const jobs = await prisma.jobRecord.findMany({
-    where: submittedApplicationFilter,
-    include: {
-      stageEvents: true,
-    },
-  });
+  try {
+    const jobs = await prisma.jobRecord.findMany({
+      where: submittedApplicationFilter,
+      include: {
+        stageEvents: true,
+      },
+    });
 
-  const total = jobs.length;
+    const total = jobs.length;
 
-  const reachedOA = jobs.filter((job) =>
-    job.stageEvents.some(
-      (event) => event.stage === "Online Assessment"
-    )
-  ).length;
+    const reachedOA = jobs.filter((job) =>
+      job.stageEvents.some(
+        (event) =>
+          event.stage === "Online Assessment"
+      )
+    ).length;
 
-  const reachedInterview = jobs.filter((job) =>
-    job.stageEvents.some((event) =>
-      event.stage.toLowerCase().includes("interview")
-    )
-  ).length;
+    const reachedInterview = jobs.filter((job) =>
+      job.stageEvents.some((event) =>
+        event.stage.toLowerCase().includes("interview")
+      )
+    ).length;
 
-  const count = (stage: string) =>
-    jobs.filter((job) => job.stage === stage).length;
+    const count = (stage: string) =>
+      jobs.filter((job) => job.stage === stage).length;
 
-  res.json({
-    totalSubmitted: total,
-    awaitingResponse: count("Applied"),
-    onlineAssessment: count("Online Assessment"),
-    interviewing: jobs.filter((job) =>
-      job.stage.toLowerCase().includes("interview")
-    ).length,
-    offers: count("Offer"),
-    rejected: count("Rejected"),
-    oaInvitationRate: total ? reachedOA / total : 0,
-    interviewInvitationRate: total
-      ? reachedInterview / total
-      : 0,
-  });
+    res.json({
+      totalSubmitted: total,
+      awaitingResponse: count("Applied"),
+      onlineAssessment: count("Online Assessment"),
+      interviewing: jobs.filter((job) =>
+        job.stage.toLowerCase().includes("interview")
+      ).length,
+      offers: count("Offer"),
+      rejected: count("Rejected"),
+      oaInvitationRate: total
+        ? reachedOA / total
+        : 0,
+      interviewInvitationRate: total
+        ? reachedInterview / total
+        : 0,
+    });
+  } catch (error) {
+    console.error("Failed to load analytics:", error);
+
+    res.status(500).json({
+      error: "Failed to load analytics.",
+    });
+  }
 });
 
 // ----------------------------------------
 // GET /api/progress/:id/available-stages
-// Shared defaults + job-specific stages
+// Default stages + job-specific stages
 // ----------------------------------------
 
 router.get("/:id/available-stages", async (req, res) => {
   const id = validId(req.params.id);
 
   if (id === null) {
-    res.status(400).json({ error: "Invalid job ID." });
+    res.status(400).json({
+      error: "Invalid job ID.",
+    });
     return;
   }
 
-  const job = await prisma.jobRecord.findUnique({
-    where: { id },
-  });
+  try {
+    const job = await prisma.jobRecord.findUnique({
+      where: { id },
+    });
 
-  if (!job) {
-    res.status(404).json({ error: "Job not found." });
-    return;
+    if (!job) {
+      res.status(404).json({
+        error: "Job not found.",
+      });
+      return;
+    }
+
+    const stages = await prisma.stageDefinition.findMany({
+      where: {
+        OR: [
+          { jobId: null },
+          { jobId: id },
+        ],
+      },
+      orderBy: { id: "asc" },
+    });
+
+    res.json(stages);
+  } catch (error) {
+    console.error("Failed to load stages:", error);
+
+    res.status(500).json({
+      error: "Failed to load available stages.",
+    });
   }
-
-  const stages = await prisma.stageDefinition.findMany({
-    where: {
-      OR: [
-        { jobId: null },
-        { jobId: id },
-      ],
-    },
-    orderBy: { id: "asc" },
-  });
-
-  res.json(stages);
 });
 
 // ----------------------------------------
 // GET /api/progress/:id
-// Single job details with timeline
+// Get one job with its complete timeline
 // ----------------------------------------
 
 router.get("/:id", async (req, res) => {
   const id = validId(req.params.id);
 
   if (id === null) {
-    res.status(400).json({ error: "Invalid job ID." });
+    res.status(400).json({
+      error: "Invalid job ID.",
+    });
     return;
   }
 
-  const job = await prisma.jobRecord.findUnique({
-    where: { id },
-    include: {
-      stageEvents: {
-        orderBy: [
-          { date: "asc" },
-          { id: "asc" },
-        ],
-      },
-      stageDefinitions: {
-        orderBy: { id: "asc" },
-      },
-    },
-  });
+  try {
+    const job = await prisma.jobRecord.findUnique({
+      where: { id },
+      include: jobDetailsInclude,
+    });
 
-  if (!job) {
-    res.status(404).json({ error: "Job not found." });
-    return;
+    if (!job) {
+      res.status(404).json({
+        error: "Job not found.",
+      });
+      return;
+    }
+
+    res.json(job);
+  } catch (error) {
+    console.error("Failed to load job details:", error);
+
+    res.status(500).json({
+      error: "Failed to load job details.",
+    });
   }
-
-  res.json(job);
 });
 
 // ----------------------------------------
 // PATCH /api/progress/:id/stage
-// Change stage and record history atomically
+// Change current stage and record an event
 // ----------------------------------------
 
 router.patch("/:id/stage", async (req, res) => {
   const id = validId(req.params.id);
 
   if (id === null) {
-    res.status(400).json({ error: "Invalid job ID." });
+    res.status(400).json({
+      error: "Invalid job ID.",
+    });
     return;
   }
 
@@ -271,17 +311,7 @@ router.patch("/:id/stage", async (req, res) => {
             },
           },
         },
-        include: {
-          stageEvents: {
-            orderBy: [
-              { date: "asc" },
-              { id: "asc" },
-            ],
-          },
-          stageDefinitions: {
-            orderBy: { id: "asc" },
-          },
-        },
+        include: jobDetailsInclude,
       });
 
       return {
@@ -329,10 +359,7 @@ router.post("/:id/stages", async (req, res) => {
 
   const name = req.body?.name;
 
-  if (
-    typeof name !== "string" ||
-    !name.trim()
-  ) {
+  if (typeof name !== "string" || !name.trim()) {
     res.status(400).json({
       error: "Stage name is required.",
     });
@@ -341,43 +368,43 @@ router.post("/:id/stages", async (req, res) => {
 
   const stageName = name.trim();
 
-  const job = await prisma.jobRecord.findUnique({
-    where: { id },
-  });
-
-  if (!job) {
-    res.status(404).json({
-      error: "Job not found.",
-    });
-    return;
-  }
-
-  const existing =
-    await prisma.stageDefinition.findFirst({
-      where: {
-        jobId: id,
-        name: {
-          equals: stageName,
-          mode: "insensitive",
-        },
-      },
-    });
-
-  if (
-    existing ||
-    DEFAULT_STAGES.some(
-      (stage) =>
-        stage.toLowerCase() ===
-        stageName.toLowerCase()
-    )
-  ) {
-    res.status(409).json({
-      error: "Stage already exists.",
-    });
-    return;
-  }
-
   try {
+    const job = await prisma.jobRecord.findUnique({
+      where: { id },
+    });
+
+    if (!job) {
+      res.status(404).json({
+        error: "Job not found.",
+      });
+      return;
+    }
+
+    const existing =
+      await prisma.stageDefinition.findFirst({
+        where: {
+          jobId: id,
+          name: {
+            equals: stageName,
+            mode: "insensitive",
+          },
+        },
+      });
+
+    if (
+      existing ||
+      DEFAULT_STAGES.some(
+        (stage) =>
+          stage.toLowerCase() ===
+          stageName.toLowerCase()
+      )
+    ) {
+      res.status(409).json({
+        error: "Stage already exists.",
+      });
+      return;
+    }
+
     const customStage =
       await prisma.stageDefinition.create({
         data: {
@@ -423,23 +450,31 @@ router.patch("/:id/notes", async (req, res) => {
     return;
   }
 
-  const existing = await prisma.jobRecord.findUnique({
-    where: { id },
-  });
-
-  if (!existing) {
-    res.status(404).json({
-      error: "Job not found.",
+  try {
+    const existing = await prisma.jobRecord.findUnique({
+      where: { id },
     });
-    return;
+
+    if (!existing) {
+      res.status(404).json({
+        error: "Job not found.",
+      });
+      return;
+    }
+
+    const updated = await prisma.jobRecord.update({
+      where: { id },
+      data: { notes },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error("Notes update failed:", error);
+
+    res.status(500).json({
+      error: "Failed to save notes.",
+    });
   }
-
-  const updated = await prisma.jobRecord.update({
-    where: { id },
-    data: { notes },
-  });
-
-  res.json(updated);
 });
 
 // ----------------------------------------
@@ -451,9 +486,7 @@ router.patch(
   "/:id/events/:eventId",
   async (req, res) => {
     const id = validId(req.params.id);
-    const eventId = validId(
-      req.params.eventId
-    );
+    const eventId = validId(req.params.eventId);
 
     if (id === null || eventId === null) {
       res.status(400).json({
@@ -471,31 +504,169 @@ router.patch(
       return;
     }
 
-    const event = await prisma.stageEvent.findFirst({
-      where: {
-        id: eventId,
-        jobId: id,
-      },
-    });
+    try {
+      const event = await prisma.stageEvent.findFirst({
+        where: {
+          id: eventId,
+          jobId: id,
+        },
+      });
 
-    if (!event) {
-      res.status(404).json({
-        error: "History event not found.",
+      if (!event) {
+        res.status(404).json({
+          error: "History event not found.",
+        });
+        return;
+      }
+
+      const updated = await prisma.stageEvent.update({
+        where: { id: eventId },
+        data: { date },
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Timeline date update failed:", error);
+
+      res.status(500).json({
+        error: "Failed to update timeline date.",
+      });
+    }
+  }
+);
+
+// ----------------------------------------
+// DELETE /api/progress/:id/events/:eventId
+//
+// Delete an incorrect timeline event.
+//
+// Important:
+// - The event must belong to this job.
+// - If deleting the most recently CREATED event,
+//   restore the stage from the previous event.
+// - If no events remain, restore Planned.
+// - Deleting an older event does not change
+//   the current stage.
+// - The operation is atomic.
+// ----------------------------------------
+
+router.delete(
+  "/:id/events/:eventId",
+  async (req, res) => {
+    const id = validId(req.params.id);
+    const eventId = validId(req.params.eventId);
+
+    if (id === null || eventId === null) {
+      res.status(400).json({
+        error: "Invalid ID.",
       });
       return;
     }
 
-    const updated = await prisma.stageEvent.update({
-      where: {
-        id: eventId,
-      },
-      data: {
-        date,
-      },
-    });
+    try {
+      const result = await prisma.$transaction(
+        async (tx) => {
+          const job = await tx.jobRecord.findUnique({
+            where: { id },
+          });
 
-    res.json(updated);
+          if (!job) {
+            return {
+              error: "Job not found.",
+            } as const;
+          }
+
+          const event = await tx.stageEvent.findFirst({
+            where: {
+              id: eventId,
+              jobId: id,
+            },
+          });
+
+          if (!event) {
+            return {
+              error: "History event not found.",
+            } as const;
+          }
+
+          // Event IDs reflect the order in which
+          // transitions were recorded. Effective dates
+          // can be edited independently.
+          const latestEvent =
+            await tx.stageEvent.findFirst({
+              where: { jobId: id },
+              orderBy: { id: "desc" },
+            });
+
+          const deletingLatest =
+            latestEvent?.id === eventId;
+
+          // Remove only the selected event.
+          await tx.stageEvent.delete({
+            where: { id: eventId },
+          });
+
+          if (deletingLatest) {
+            // Find the previous recorded transition.
+            const previousEvent =
+              await tx.stageEvent.findFirst({
+                where: { jobId: id },
+                orderBy: { id: "desc" },
+              });
+
+            // If the timeline is empty, the job
+            // returns to its original Planned state.
+            await tx.jobRecord.update({
+              where: { id },
+              data: {
+                stage: previousEvent?.stage ?? "Planned",
+              },
+            });
+          }
+
+          // Return the updated job and timeline.
+          const updated =
+            await tx.jobRecord.findUnique({
+              where: { id },
+              include: jobDetailsInclude,
+            });
+
+          return {
+            job: updated,
+            deletedEventId: eventId,
+            restoredStage: deletingLatest,
+          } as const;
+        }
+      );
+
+      if ("error" in result) {
+        res
+          .status(
+            result.error === "Job not found."
+              ? 404
+              : 404
+          )
+          .json({
+            error: result.error,
+          });
+        return;
+      }
+
+      res.json({
+        message: "Timeline event deleted.",
+        deletedEventId: result.deletedEventId,
+        restoredStage: result.restoredStage,
+        job: result.job,
+      });
+    } catch (error) {
+      console.error("Timeline event deletion failed:", error);
+
+      res.status(500).json({
+        error: "Failed to delete timeline event.",
+      });
+    }
   }
 );
 
 export default router;
+

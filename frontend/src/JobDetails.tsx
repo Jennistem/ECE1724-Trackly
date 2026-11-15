@@ -33,6 +33,7 @@ type JobDetailsProps = {
   onNotesChange: (value: string) => void;
   onSaveNotes: () => void;
   onEditEventDate: (event: StageEvent) => void;
+  onDeleteEvent: (event: StageEvent) => void;
   renderStageSelector: (job: Job) => ReactNode;
 };
 
@@ -45,11 +46,20 @@ function JobDetails({
   onNotesChange,
   onSaveNotes,
   onEditEventDate,
+  onDeleteEvent,
   renderStageSelector,
 }: JobDetailsProps) {
+  // Timeline is displayed by effective date, but
+  // event IDs represent the order changes were recorded.
+  const latestEventId =
+    job.history.length > 0
+      ? Math.max(...job.history.map((event) => event.id))
+      : null;
+
   return (
     <>
       <button
+        type="button"
         className="trackly-back"
         onClick={onBack}
       >
@@ -94,10 +104,7 @@ function JobDetails({
                   <div className="trackly-label">
                     {label}
                   </div>
-
-                  <div>
-                    {value || "Not provided"}
-                  </div>
+                  <div>{value || "Not provided"}</div>
                 </div>
               ))}
             </div>
@@ -122,11 +129,20 @@ function JobDetails({
             )}
           </section>
 
-          <section className="trackly-card trackly-pad">
+          <section
+            className="trackly-card trackly-pad"
+            id="application-timeline"
+          >
             <div className="trackly-section-title">
               <h2>Application timeline</h2>
               {renderStageSelector(job)}
             </div>
+
+            <p className="trackly-muted">
+              Edit an event's date or delete an
+              incorrect stage update. Deleting an
+              event also updates your analytics.
+            </p>
 
             <div className="trackly-timeline">
               {job.history.length === 0 && (
@@ -135,27 +151,29 @@ function JobDetails({
                 </p>
               )}
 
-              {job.history.map((event, index) => (
+              {job.history.map((event) => (
                 <div
                   className="trackly-event"
                   key={event.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                  }}
                 >
                   <strong>{event.stage}</strong>
 
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      onEditEventDate(event)
-                    }
-                    title="Click to edit this date"
+                    onClick={() => onEditEventDate(event)}
+                    title="Edit this event's date"
                     style={{
                       border: "none",
                       background: "transparent",
                       color: "inherit",
-                      cursor: busy
-                        ? "wait"
-                        : "pointer",
+                      cursor: busy ? "wait" : "pointer",
                       textDecoration: "underline",
                       padding: 0,
                     }}
@@ -163,12 +181,32 @@ function JobDetails({
                     {event.date} ✎
                   </button>
 
-                  {index === job.history.length - 1 &&
+                  {event.id === latestEventId &&
                     event.stage === job.stage && (
                       <span className="trackly-current">
                         Current
                       </span>
                     )}
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onDeleteEvent(event)}
+                    title={`Delete ${event.stage} event`}
+                    aria-label={`Delete ${event.stage} event dated ${event.date}`}
+                    style={{
+                      marginLeft: "auto",
+                      padding: "5px 10px",
+                      border: "1px solid #dc2626",
+                      borderRadius: "6px",
+                      background: "transparent",
+                      color: "#dc2626",
+                      cursor: busy ? "wait" : "pointer",
+                      fontSize: "12px",
+                    }}
+                  >
+                    Delete
+                  </button>
                 </div>
               ))}
             </div>
@@ -194,6 +232,7 @@ function JobDetails({
             />
 
             <button
+              type="button"
               className="trackly-primary"
               disabled={busy}
               onClick={onSaveNotes}
@@ -218,3 +257,4 @@ function JobDetails({
 }
 
 export default JobDetails;
+

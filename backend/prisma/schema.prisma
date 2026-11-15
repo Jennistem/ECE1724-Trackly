@@ -20,4 +20,37 @@ model JobRecord {
   applicationUrl String?
   description    String?
   stage          String    @default("Planned")
+
+  // Application Progress: editable notes
+  notes String @default("")
+
+  // Recruitment stages and application history
+  stageDefinitions StageDefinition[]
+  stageEvents      StageEvent[]
+}
+
+model StageDefinition {
+  id        Int        @id @default(autoincrement())
+  name      String
+  jobId     Int?
+  job       JobRecord? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  // jobId = null: shared default stage
+  // jobId = a job ID: custom stage for that job
+
+  @@unique([jobId, name])
+  @@index([jobId])
+}
+
+model StageEvent {
+  id    Int       @id @default(autoincrement())
+  jobId Int
+  job   JobRecord @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  stage     String
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@index([jobId, date])
 }

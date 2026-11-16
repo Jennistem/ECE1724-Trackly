@@ -137,7 +137,8 @@ function validDate(date: string) {
 
   return (
     !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === date
+    parsed.toISOString().slice(0, 10) === date &&
+date <= today()
   );
 }
 
@@ -436,7 +437,7 @@ function ProgressPage() {
 
     if (!validDate(date)) {
       window.alert(
-        "Please enter a valid YYYY-MM-DD date."
+        "Please enter a valid date that is not in the future (YYYY-MM-DD)."
       );
       return;
     }
@@ -584,7 +585,7 @@ function ProgressPage() {
 
     if (!validDate(date)) {
       window.alert(
-        "Please enter a valid YYYY-MM-DD date."
+        "Please enter a valid date that is not in the future (YYYY-MM-DD)."
       );
       return;
     }
@@ -701,7 +702,7 @@ function ProgressPage() {
 
     if (!validDate(date)) {
       window.alert(
-        "Please enter a valid YYYY-MM-DD date."
+        "Please enter a valid date that is not in the future (YYYY-MM-DD)."
       );
       return;
     }

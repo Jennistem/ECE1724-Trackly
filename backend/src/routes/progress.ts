@@ -31,6 +31,8 @@ function validDate(value: unknown): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
 
   const date = new Date(`${value}T00:00:00.000Z`);
+  const today = new Date().toISOString().slice(0, 10);
+if (value > today) return null;
 
   if (
     Number.isNaN(date.getTime()) ||
@@ -265,7 +267,7 @@ router.patch("/:id/stage", async (req, res) => {
 
   if (!effectiveDate) {
     res.status(400).json({
-      error: "Date must be valid YYYY-MM-DD.",
+      error: "Date must be valid YYYY-MM-DD and cannot be in the future.",
     });
     return;
   }
@@ -532,7 +534,7 @@ router.patch(
 
     if (!date) {
       res.status(400).json({
-        error: "Date must be valid YYYY-MM-DD.",
+        error: "Date must be valid YYYY-MM-DD and cannot be in the future.",
       });
       return;
     }

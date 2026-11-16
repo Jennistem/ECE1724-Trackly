@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import JobDetails from "./JobDetails";
 import type { Job, StageEvent } from "./JobDetails";
 import "./Trackly.css";
+import Sidebar from "./Sidebar";
 
 type ApiStageEvent = {
   id: number;
@@ -812,29 +813,7 @@ function ProgressPage() {
 
   return (
     <div className="trackly-shell">
-      <aside className="trackly-sidebar">
-        <div className="trackly-brand">
-          ◇ Job Tracker
-          <small>APPLICATION TRACKER</small>
-        </div>
-
-        <nav className="trackly-navigation">
-          <div className="trackly-nav-muted">
-            ▤　Job List
-          </div>
-
-          <div className="trackly-nav-active">
-            ◷　Application Progress
-          </div>
-        </nav>
-
-        <div className="trackly-sidebar-footer">
-          Personal workspace
-          <br />
-          Demo user · Alex
-        </div>
-      </aside>
-
+      <Sidebar currentPage="progress" />
       <main className="trackly-main">
         <div className="trackly-topline">
           <span>

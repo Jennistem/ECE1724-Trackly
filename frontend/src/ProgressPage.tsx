@@ -201,6 +201,11 @@ function ProgressPage() {
   const [selectedId, setSelectedId] =
     useState<number | null>(null);
 
+  // Also store jobs opened directly from Job List.
+  // Planned jobs may not exist in the Progress list.
+  const [directJob, setDirectJob] =
+    useState<Job | null>(null);
+
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
@@ -252,9 +257,61 @@ function ProgressPage() {
     };
   }, []);
 
-  const selectedJob = jobs.find(
-    (job) => job.id === selectedId
-  );
+  // Open the job specified by /progress?jobId=123.
+  // Fetch it individually so Planned jobs work too.
+  useEffect(() => {
+    const params = new URLSearchParams(
+      window.location.search
+    );
+
+    const rawJobId = params.get("jobId");
+
+    if (rawJobId === null) return;
+
+    const jobId = Number(rawJobId);
+
+    if (
+      !rawJobId.trim() ||
+      !Number.isSafeInteger(jobId) ||
+      jobId <= 0
+    ) {
+      setMessage("Invalid job ID in URL.");
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSelectedJob() {
+      try {
+        const result = await apiRequest<ApiJob>(
+          `/api/progress/${jobId}`
+        );
+
+        if (cancelled) return;
+
+        const job = mapJob(result);
+
+        setDirectJob(job);
+        setSelectedId(job.id);
+        setDraftNotes(job.notes);
+        setMessage("");
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(errorMessage(error));
+        }
+      }
+    }
+
+    void loadSelectedJob();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedJob =
+    jobs.find((job) => job.id === selectedId) ??
+    (directJob?.id === selectedId ? directJob : null);
 
   async function refreshApplications() {
     const [jobData, analyticsData] =
@@ -280,17 +337,34 @@ function ProgressPage() {
           : job
       )
     );
+
+    setDirectJob((previous) =>
+      previous?.id === jobId
+        ? { ...previous, ...changes }
+        : previous
+    );
   }
 
   function openDetails(job: Job) {
     setSelectedId(job.id);
+    setDirectJob(job);
     setDraftNotes(job.notes);
     setMessage("");
   }
 
   function closeDetails() {
     setSelectedId(null);
+    setDirectJob(null);
     setMessage("");
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("jobId");
+
+    window.history.replaceState(
+      null,
+      "",
+      url.pathname + url.search + url.hash
+    );
   }
 
   // Save a stage event after any required confirmation.
@@ -391,9 +465,13 @@ function ProgressPage() {
   function confirmRecordChange() {
     if (!pendingStageChange || busy) return;
 
-    const job = jobs.find(
-      (item) => item.id === pendingStageChange.jobId
-    );
+    const job =
+      jobs.find(
+        (item) => item.id === pendingStageChange.jobId
+      ) ??
+      (directJob?.id === pendingStageChange.jobId
+        ? directJob
+        : null);
 
     const nextStage = pendingStageChange.toStage;
     setPendingStageChange(null);
@@ -408,9 +486,13 @@ function ProgressPage() {
 
     const pending = pendingHistoricalEvent;
 
-    const job = jobs.find(
-      (item) => item.id === pending.jobId
-    );
+    const job =
+      jobs.find(
+        (item) => item.id === pending.jobId
+      ) ??
+      (directJob?.id === pending.jobId
+        ? directJob
+        : null);
 
     setPendingHistoricalEvent(null);
 
@@ -426,9 +508,13 @@ function ProgressPage() {
   function correctStageMistake() {
     if (!pendingStageChange || busy) return;
 
-    const job = jobs.find(
-      (item) => item.id === pendingStageChange.jobId
-    );
+    const job =
+      jobs.find(
+        (item) => item.id === pendingStageChange.jobId
+      ) ??
+      (directJob?.id === pendingStageChange.jobId
+        ? directJob
+        : null);
 
     setPendingStageChange(null);
 
@@ -678,6 +764,11 @@ function ProgressPage() {
         }
       );
 
+      const updated = await apiRequest<ApiJob>(
+        `/api/progress/${job.id}`
+      );
+
+      updateJob(job.id, mapJob(updated));
       await refreshApplications();
 
       setMessage(

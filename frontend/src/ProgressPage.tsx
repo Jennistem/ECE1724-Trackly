@@ -34,6 +34,23 @@ type ApiJob = {
   stageDefinitions: ApiStageDefinition[];
 };
 
+
+type CategoryAnalytics = {
+  key: string;
+  category: string;
+  applicationCount: number;
+  oaCount: number;
+  interviewCount: number;
+  offerCount: number;
+  rejectionCount: number;
+  pendingCount: number;
+  oaRate: number;
+  interviewRate: number;
+  offerRate: number;
+  adjustedInterviewRate: number;
+  evidenceLevel: string;
+};
+
 type Analytics = {
   totalSubmitted: number;
   awaitingResponse: number;
@@ -43,7 +60,21 @@ type Analytics = {
   rejected: number;
   oaInvitationRate: number;
   interviewInvitationRate: number;
+  reachedOA: number;
+  reachedInterview: number;
+  reachedOffer: number;
+  offerRate: number;
+  rejectionRate: number;
+  categories: CategoryAnalytics[];
+  insights: string[];
+  methodology: {
+    name: string;
+    priorStrength: number;
+    baselineInterviewRate: number;
+    description: string;
+  };
 };
+
 
 type PendingStageChange = {
   jobId: number;
@@ -974,6 +1005,7 @@ function ProgressPage() {
               )
             }
             renderStageSelector={stageSelector}
+            onJobSaved={refreshApplications}
           />
         ) : (
           <>
@@ -1188,45 +1220,228 @@ function ProgressPage() {
               </div>
             </div>
 
+
             <div className="trackly-analytics">
-              <h2>
-                Application outcome analytics
-              </h2>
+  <h2>Application outcome analytics</h2>
+  <p className="trackly-muted">
+    Understand your application outcomes and identify
+    patterns across job categories.
+  </p>
 
-              <p className="trackly-muted">
-                Calculated from recorded stage history.
-              </p>
+  <div className="trackly-metrics">
+    {[
+      {
+        label: "OA invitation rate",
+        value: analytics?.oaInvitationRate ??
+          (submittedJobs.length
+            ? reachedOA / submittedJobs.length
+            : 0),
+        count: analytics?.reachedOA ?? reachedOA,
+      },
+      {
+        label: "Interview invitation rate",
+        value: analytics?.interviewInvitationRate ??
+          (submittedJobs.length
+            ? reachedInterview / submittedJobs.length
+            : 0),
+        count: analytics?.reachedInterview ??
+          reachedInterview,
+      },
+      {
+        label: "Offer rate",
+        value: analytics?.offerRate ?? 0,
+        count: analytics?.reachedOffer ?? 0,
+      },
+      {
+        label: "Rejection rate",
+        value: analytics?.rejectionRate ?? 0,
+        count: analytics?.rejected ?? 0,
+      },
+    ].map((metric) => (
+      <div key={metric.label}>
+        <span>{metric.label}</span>
+        <strong>
+          {(metric.value * 100).toFixed(1)}%
+        </strong>
+        <small style={{ display: "block", marginTop: 6 }}>
+          {metric.count} of{" "}
+          {analytics?.totalSubmitted ??
+            submittedJobs.length} applications
+        </small>
+      </div>
+    ))}
+  </div>
 
-              <div className="trackly-metrics">
-                <div>
-                  <span>OA invitation rate</span>
+  <div style={{ marginTop: 30 }}>
+    <h3>Interview outcomes by job category</h3>
+    <p className="trackly-muted">
+      Compare observed interview invitation rates
+      with estimates adjusted for sample size.
+    </p>
 
-                  <strong>
-                    {analytics
-                      ? `${(
-                          analytics.oaInvitationRate *
-                          100
-                        ).toFixed(1)}%`
-                      : rate(reachedOA)}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    Interview invitation rate
-                  </span>
-
-                  <strong>
-                    {analytics
-                      ? `${(
-                          analytics.interviewInvitationRate *
-                          100
-                        ).toFixed(1)}%`
-                      : rate(reachedInterview)}
-                  </strong>
-                </div>
-              </div>
+    {analytics?.categories?.length ? (
+      <div style={{ display: "grid", gap: 18, marginTop: 20 }}>
+        {analytics.categories.slice(0, 5).map((category) => (
+          <div key={category.key}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 12,
+                marginBottom: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <strong>{category.category}</strong>
+              <span className="trackly-muted">
+                {category.interviewCount} /{" "}
+                {category.applicationCount} interviews
+              </span>
             </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "115px minmax(0, 1fr) 55px",
+                gap: 10,
+                alignItems: "center",
+                marginBottom: 6,
+              }}
+            >
+              <small>Observed</small>
+              <div
+                style={{
+                  background: "#e5e7eb",
+                  borderRadius: 6,
+                  height: 12,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${category.interviewRate * 100}%`,
+                    height: "100%",
+                    background: "#64748b",
+                  }}
+                />
+              </div>
+              <small>
+                {(category.interviewRate * 100).toFixed(1)}%
+              </small>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "115px minmax(0, 1fr) 55px",
+                gap: 10,
+                alignItems: "center",
+              }}
+            >
+              <small>Adjusted</small>
+              <div
+                style={{
+                  background: "#e5e7eb",
+                  borderRadius: 6,
+                  height: 12,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${
+                      category.adjustedInterviewRate * 100
+                    }%`,
+                    height: "100%",
+                    background: "#6366f1",
+                  }}
+                />
+              </div>
+              <small>
+                {(
+                  category.adjustedInterviewRate * 100
+                ).toFixed(1)}%
+              </small>
+            </div>
+
+            <small
+              className="trackly-muted"
+              style={{ display: "block", marginTop: 6 }}
+            >
+              {category.applicationCount < 5
+                ? "Very limited data — interpret cautiously."
+                : category.applicationCount < 15
+                  ? "Limited data — estimates may change."
+                  : "More observations available."}
+            </small>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="trackly-muted">
+        Add applications to see category comparisons.
+      </p>
+    )}
+
+    {analytics && analytics.categories.length > 5 && (
+      <p className="trackly-muted" style={{ marginTop: 16 }}>
+        Showing the five largest categories out of{" "}
+        {analytics.categories.length}.
+      </p>
+    )}
+  </div>
+
+  <div style={{ marginTop: 30 }}>
+    <h3>What your results suggest</h3>
+    {analytics?.insights?.length ? (
+      <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+        {analytics.insights.map((insight, index) => (
+          <p
+            key={index}
+            style={{
+              margin: 0,
+              padding: "12px 16px",
+              background: "rgba(99, 102, 241, 0.06)",
+              borderRadius: 8,
+              lineHeight: 1.6,
+            }}
+          >
+            {insight}
+          </p>
+        ))}
+      </div>
+    ) : (
+      <p className="trackly-muted">
+        Your personalized insights will appear here
+        as you track more applications.
+      </p>
+    )}
+  </div>
+
+  <details style={{ marginTop: 24 }}>
+    <summary style={{ cursor: "pointer" }}>
+      How are adjusted estimates calculated?
+    </summary>
+    <p className="trackly-muted" style={{ marginTop: 12 }}>
+      {analytics?.methodology.description ??
+        "Adjusted estimates account for differences in sample size."}
+    </p>
+    <p className="trackly-muted">
+      An observed rate is the number of applications
+      reaching an interview divided by the number of
+      submitted applications. An adjusted estimate
+      also considers the overall interview rate, so
+      a category with only one or two applications
+      does not automatically appear exceptionally
+      successful or unsuccessful.
+    </p>
+    <p className="trackly-muted">
+      These numbers describe recorded outcomes, not
+      guaranteed future probabilities. Applications
+      still in progress can lower the observed rates.
+    </p>
+  </details>
+</div>
 
             <p className="trackly-hint">
               Summary statistics include all

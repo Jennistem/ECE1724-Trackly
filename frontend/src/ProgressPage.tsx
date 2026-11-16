@@ -201,10 +201,35 @@ function ProgressPage() {
   const [selectedId, setSelectedId] =
     useState<number | null>(null);
 
-  // Also store jobs opened directly from Job List.
-  // Planned jobs may not exist in the Progress list.
   const [directJob, setDirectJob] =
     useState<Job | null>(null);
+
+  // Read navigation parameters without setting state in an effect.
+  const [navigation] = useState(() => {
+    const params = new URLSearchParams(
+      window.location.search
+    );
+
+    const rawJobId = params.get("jobId");
+    const parsedId = rawJobId === null
+      ? null
+      : Number(rawJobId);
+
+    const invalidJobId =
+      rawJobId !== null &&
+      (
+        !rawJobId.trim() ||
+        !Number.isSafeInteger(parsedId) ||
+        parsedId === null ||
+        parsedId <= 0
+      );
+
+    return {
+      jobId: invalidJobId ? null : parsedId,
+      invalidJobId,
+      fromJobs: params.get("from") === "jobs",
+    };
+  });
 
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -257,34 +282,17 @@ function ProgressPage() {
     };
   }, []);
 
-  // Open the job specified by /progress?jobId=123.
-  // Fetch it individually so Planned jobs work too.
+  // Fetch a specific job, including Planned jobs that
+  // are not included in the Progress list.
   useEffect(() => {
-    const params = new URLSearchParams(
-      window.location.search
-    );
-
-    const rawJobId = params.get("jobId");
-
-    if (rawJobId === null) return;
-
-    const jobId = Number(rawJobId);
-
-    if (
-      !rawJobId.trim() ||
-      !Number.isSafeInteger(jobId) ||
-      jobId <= 0
-    ) {
-      setMessage("Invalid job ID in URL.");
-      return;
-    }
+    if (navigation.jobId === null) return;
 
     let cancelled = false;
 
     async function loadSelectedJob() {
       try {
         const result = await apiRequest<ApiJob>(
-          `/api/progress/${jobId}`
+          `/api/progress/${navigation.jobId}`
         );
 
         if (cancelled) return;
@@ -307,7 +315,7 @@ function ProgressPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [navigation.jobId]);
 
   const selectedJob =
     jobs.find((job) => job.id === selectedId) ??
@@ -353,12 +361,18 @@ function ProgressPage() {
   }
 
   function closeDetails() {
+    if (navigation.fromJobs) {
+      window.location.assign("/");
+      return;
+    }
+
     setSelectedId(null);
     setDirectJob(null);
     setMessage("");
 
     const url = new URL(window.location.href);
     url.searchParams.delete("jobId");
+    url.searchParams.delete("from");
 
     window.history.replaceState(
       null,
@@ -924,9 +938,9 @@ function ProgressPage() {
 
         {!loading &&
           selectedId === null &&
-          message && (
+          (message || navigation.invalidJobId) && (
             <div className="trackly-notice">
-              {message}
+              {message || "Invalid job ID in URL."}
             </div>
           )}
 
@@ -937,6 +951,11 @@ function ProgressPage() {
             message={message}
             busy={busy}
             onBack={closeDetails}
+            backLabel={
+              navigation.fromJobs
+                ? "Back to Job List"
+                : "Back to Application Progress"
+            }
             onNotesChange={setDraftNotes}
             onSaveNotes={() =>
               void saveNotes(selectedJob)
@@ -1304,7 +1323,7 @@ function ProgressPage() {
         </div>
       )}
 
-      {/* New historical-event confirmation dialog */}
+      {/* Historical-event confirmation dialog */}
       {pendingHistoricalEvent && (
         <div
           className="trackly-modal-overlay"

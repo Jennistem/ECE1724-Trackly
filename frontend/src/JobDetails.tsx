@@ -30,6 +30,7 @@ type JobDetailsProps = {
   message: string;
   busy: boolean;
   onBack: () => void;
+  backLabel?: string;
   onNotesChange: (value: string) => void;
   onSaveNotes: () => void;
   onEditEventDate: (event: StageEvent) => void;
@@ -43,6 +44,7 @@ function JobDetails({
   message,
   busy,
   onBack,
+  backLabel = "Back to Application Progress",
   onNotesChange,
   onSaveNotes,
   onEditEventDate,
@@ -66,7 +68,7 @@ function JobDetails({
         className="trackly-back"
         onClick={onBack}
       >
-        ← Back to Application Progress
+        ← {backLabel}
       </button>
 
       <div className="trackly-heading">

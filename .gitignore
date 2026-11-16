@@ -147,3 +147,11 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# ENV
+.env
+.env.*
+!.env.example
+
+# Prisma generated files
+backend/src/generated/

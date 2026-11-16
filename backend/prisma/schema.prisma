@@ -20,4 +20,16 @@ model JobRecord {
   applicationUrl String?
   description    String?
   stage          String    @default("Planned")
+
+  userId         Int?
+  user           User? @relation(fields: [userId], references: [id])
+  @@index([userId])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  jobs         JobRecord[]
 }

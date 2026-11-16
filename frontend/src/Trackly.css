@@ -27,7 +27,7 @@
   
   .trackly-shell {
     display: grid;
-    grid-template-columns: 218px minmax(0, 1fr);
+    grid-template-columns: 242px minmax(0, 1fr);
     min-height: 100vh;
     font-size: 14px;
     line-height: 1.6;

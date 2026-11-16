@@ -34,7 +34,6 @@ type ApiJob = {
   stageDefinitions: ApiStageDefinition[];
 };
 
-
 type CategoryAnalytics = {
   key: string;
   category: string;
@@ -75,7 +74,6 @@ type Analytics = {
   };
 };
 
-
 type PendingStageChange = {
   jobId: number;
   company: string;
@@ -101,6 +99,12 @@ const DEFAULT_STAGES = [
   "Offer",
   "Rejected",
 ];
+
+const COMPLETED_STAGES = ["Offer", "Rejected"];
+
+function isCompleted(stage: string) {
+  return COMPLETED_STAGES.includes(stage);
+}
 
 function mapJob(job: ApiJob): Job {
   return {
@@ -169,7 +173,7 @@ function validDate(date: string) {
   return (
     !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === date &&
-date <= today()
+    date <= today()
   );
 }
 
@@ -191,7 +195,6 @@ function errorMessage(error: unknown) {
     : "An unexpected error occurred.";
 }
 
-// Rejected and custom stages have no fixed rank.
 function isBackwardChange(
   currentStage: string,
   nextStage: string
@@ -217,12 +220,16 @@ function isBackwardChange(
   );
 }
 
-function latestTimelineEvent(job: Job) {
+function sortedTimeline(job: Job) {
   return [...job.history].sort(
     (a, b) =>
       b.date.localeCompare(a.date) ||
       b.id - a.id
-  )[0];
+  );
+}
+
+function latestTimelineEvent(job: Job) {
+  return sortedTimeline(job)[0];
 }
 
 function ProgressPage() {
@@ -236,16 +243,14 @@ function ProgressPage() {
   const [directJob, setDirectJob] =
     useState<Job | null>(null);
 
-  // Read navigation parameters without setting state in an effect.
   const [navigation] = useState(() => {
     const params = new URLSearchParams(
       window.location.search
     );
 
     const rawJobId = params.get("jobId");
-    const parsedId = rawJobId === null
-      ? null
-      : Number(rawJobId);
+    const parsedId =
+      rawJobId === null ? null : Number(rawJobId);
 
     const invalidJobId =
       rawJobId !== null &&
@@ -264,8 +269,10 @@ function ProgressPage() {
   });
 
   const [search, setSearch] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
-  const [stageFilter, setStageFilter] = useState("");
+  const [locationFilter, setLocationFilter] =
+    useState("");
+  const [stageFilter, setStageFilter] =
+    useState("");
   const [sort, setSort] = useState("default");
 
   const [draftNotes, setDraftNotes] = useState("");
@@ -276,8 +283,10 @@ function ProgressPage() {
   const [pendingStageChange, setPendingStageChange] =
     useState<PendingStageChange | null>(null);
 
-  const [pendingHistoricalEvent, setPendingHistoricalEvent] =
-    useState<PendingHistoricalEvent | null>(null);
+  const [
+    pendingHistoricalEvent,
+    setPendingHistoricalEvent,
+  ] = useState<PendingHistoricalEvent | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -314,8 +323,8 @@ function ProgressPage() {
     };
   }, []);
 
-  // Fetch a specific job, including Planned jobs that
-  // are not included in the Progress list.
+  // Support direct navigation from Job List,
+  // including Planned jobs.
   useEffect(() => {
     if (navigation.jobId === null) return;
 
@@ -362,8 +371,26 @@ function ProgressPage() {
         ),
       ]);
 
-    setJobs(jobData.map(mapJob));
+    const updatedJobs = jobData.map(mapJob);
+
+    setJobs(updatedJobs);
     setAnalytics(analyticsData);
+
+    // Also refresh a directly opened job from Job List.
+    if (directJob) {
+      const matchingJob = updatedJobs.find(
+        (job) => job.id === directJob.id
+      );
+
+      if (matchingJob) {
+        setDirectJob(matchingJob);
+      } else {
+        const result = await apiRequest<ApiJob>(
+          `/api/progress/${directJob.id}`
+        );
+        setDirectJob(mapJob(result));
+      }
+    }
   }
 
   function updateJob(
@@ -413,7 +440,6 @@ function ProgressPage() {
     );
   }
 
-  // Save a stage event after any required confirmation.
   async function saveStageChange(
     job: Job,
     newStage: string,
@@ -451,8 +477,6 @@ function ProgressPage() {
     }
   }
 
-  // Keep the existing native date prompt.
-  // Ask for confirmation when entering a historical event.
   async function recordStageChange(
     job: Job,
     newStage: string
@@ -487,7 +511,6 @@ function ProgressPage() {
     await saveStageChange(job, newStage, date);
   }
 
-  // Preserve the existing backward-stage confirmation.
   function requestStageChange(
     job: Job,
     newStage: string
@@ -583,9 +606,8 @@ function ProgressPage() {
     }, 100);
   }
 
-  // Create a job-specific recruitment stage.
   async function addCustomStage(job: Job) {
-    if (busy) return;
+    if (busy || isCompleted(job.stage)) return;
 
     const name = window.prompt(
       "Enter a custom recruitment stage:"
@@ -598,8 +620,7 @@ function ProgressPage() {
       ...job.customStages,
     ].some(
       (stage) =>
-        stage.toLowerCase() ===
-        name.toLowerCase()
+        stage.toLowerCase() === name.toLowerCase()
     );
 
     if (existing) {
@@ -623,7 +644,6 @@ function ProgressPage() {
 
     const latestEvent = latestTimelineEvent(job);
 
-    // Warn before creating the custom stage if it is historical.
     if (
       latestEvent &&
       date < latestEvent.date
@@ -685,7 +705,6 @@ function ProgressPage() {
     }
   }
 
-  // Save application notes.
   async function saveNotes(job: Job) {
     if (busy) return;
 
@@ -715,7 +734,6 @@ function ProgressPage() {
     }
   }
 
-  // Edit an existing timeline date.
   async function editEventDate(
     job: Job,
     event: StageEvent
@@ -765,7 +783,6 @@ function ProgressPage() {
     }
   }
 
-  // Delete one incorrect timeline event.
   async function deleteEvent(
     job: Job,
     event: StageEvent
@@ -834,7 +851,150 @@ function ProgressPage() {
     }
   }
 
+  // NEW: Return a completed application to its
+  // previous active recruitment stage.
+  async function returnToActive(job: Job) {
+    if (busy || !isCompleted(job.stage)) return;
+
+    const timeline = sortedTimeline(job);
+    const latestEvent = timeline[0];
+    const previousEvent = timeline[1];
+
+    // The current terminal outcome must be the
+    // latest chronological event.
+    if (
+      !latestEvent ||
+      latestEvent.stage !== job.stage
+    ) {
+      window.alert(
+        "Could not identify the latest completed-stage " +
+        "event. Please review the Application timeline " +
+        "in Job Details before making changes."
+      );
+      return;
+    }
+
+    // Do not silently restore another terminal stage
+    // or move a submitted job back to Planned.
+    if (
+      !previousEvent ||
+      isCompleted(previousEvent.stage) ||
+      previousEvent.stage === "Planned"
+    ) {
+      window.alert(
+        "There is no previous active application " +
+        "stage to restore.\n\n" +
+        "Please review the Application timeline " +
+        "in Job Details to correct the history."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Return this application to active?\n\n` +
+      `${job.title} at ${job.company}\n\n` +
+      `Current outcome: ${job.stage}\n` +
+      `Restore stage: ${previousEvent.stage}\n\n` +
+      `This will delete the latest ${job.stage} ` +
+      `event from the timeline and restore ` +
+      `${previousEvent.stage}.\n\n` +
+      `The deleted event will no longer contribute ` +
+      `to your analytics. This cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const result = await apiRequest<{
+        message: string;
+        deletedEventId: number;
+        restoredStage: boolean;
+        job: ApiJob;
+      }>(
+        `/api/progress/${job.id}/events/${latestEvent.id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      updateJob(job.id, mapJob(result.job));
+      await refreshApplications();
+
+      if (result.job.stage !== previousEvent.stage) {
+        setMessage(
+          "The timeline was updated, but the restored " +
+          "stage was unexpected. Please review Job Details."
+        );
+      } else {
+        setMessage(
+          `Application returned to active at ` +
+          `${previousEvent.stage}.`
+        );
+      }
+    } catch (error) {
+      try {
+        await refreshApplications();
+      } catch {
+        // Keep the original error visible.
+      }
+
+      window.alert(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Completed applications use a limited workflow.
+  // Active applications keep the regular stage selector.
   function stageSelector(job: Job) {
+    if (isCompleted(job.stage)) {
+      return (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            flexWrap: "wrap",
+          }}
+        >
+          <span
+            className={`trackly-stage ${stageColor(
+              job.stage
+            )}`}
+            style={{
+              display: "inline-block",
+              padding: "7px 10px",
+              borderRadius: "6px",
+            }}
+          >
+            {job.stage}
+          </span>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void returnToActive(job)}
+            title="Restore the previous active stage"
+            style={{
+              padding: "7px 10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: "6px",
+              background: "transparent",
+              color: "inherit",
+              cursor: busy ? "wait" : "pointer",
+              fontSize: "12px",
+              whiteSpace: "nowrap",
+            }}
+          >
+            Return to active
+          </button>
+        </div>
+      );
+    }
+
     return (
       <select
         className={`trackly-stage ${stageColor(
@@ -872,7 +1032,8 @@ function ProgressPage() {
     );
   }
 
-  // Summary statistics and filtering.
+  // Summary statistics include all submitted jobs,
+  // regardless of whether they are active or completed.
   const submittedJobs = jobs.filter(
     (job) =>
       job.stage !== "Planned" ||
@@ -901,14 +1062,6 @@ function ProgressPage() {
         isInterview(event.stage)
       )
   ).length;
-
-  const rate = (count: number) =>
-    submittedJobs.length
-      ? `${(
-          (count / submittedJobs.length) *
-          100
-        ).toFixed(1)}%`
-      : "0.0%";
 
   const locations = [
     ...new Set(
@@ -948,14 +1101,88 @@ function ProgressPage() {
       return a.id - b.id;
     });
 
+  // NEW: Separate active and completed applications.
+  // Both sections respect the same search and filters.
+  const activeJobs = filteredJobs.filter(
+    (job) => !isCompleted(job.stage)
+  );
+
+  const completedJobs = filteredJobs.filter(
+    (job) => isCompleted(job.stage)
+  );
+
+  // Reuse the same table layout for both sections.
+  function renderJobTable(
+    displayedJobs: Job[],
+    emptyMessage: string
+  ) {
+    return (
+      <div className="trackly-table-wrap">
+        <table className="trackly-table">
+          <thead>
+            <tr>
+              <th>Position / Company</th>
+              <th>Location</th>
+              <th>Category</th>
+              <th>Deadline</th>
+              <th>Current stage</th>
+              <th></th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {displayedJobs.map((job) => (
+              <tr key={job.id}>
+                <td>
+                  <button
+                    type="button"
+                    className="trackly-role-link"
+                    onClick={() => openDetails(job)}
+                  >
+                    {job.title}
+                  </button>
+
+                  <small>{job.company}</small>
+                </td>
+
+                <td>{job.location || "—"}</td>
+
+                <td>{job.category || "—"}</td>
+
+                <td>{job.deadline || "—"}</td>
+
+                <td>{stageSelector(job)}</td>
+
+                <td>
+                  <button
+                    type="button"
+                    className="trackly-detail-link"
+                    onClick={() => openDetails(job)}
+                  >
+                    View details →
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {displayedJobs.length === 0 && (
+          <div className="trackly-empty">
+            {emptyMessage}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="trackly-shell">
       <Sidebar currentPage="progress" />
+
       <main className="trackly-main">
         <div className="trackly-topline">
-          <span>
-            Personal application workspace
-          </span>
+          <span>Personal application workspace</span>
 
           <span className="trackly-demo-label">
             Connected to PostgreSQL
@@ -993,16 +1220,10 @@ function ProgressPage() {
               void saveNotes(selectedJob)
             }
             onEditEventDate={(event) =>
-              void editEventDate(
-                selectedJob,
-                event
-              )
+              void editEventDate(selectedJob, event)
             }
             onDeleteEvent={(event) =>
-              void deleteEvent(
-                selectedJob,
-                event
-              )
+              void deleteEvent(selectedJob, event)
             }
             renderStageSelector={stageSelector}
             onJobSaved={refreshApplications}
@@ -1012,10 +1233,9 @@ function ProgressPage() {
             <div className="trackly-heading">
               <div>
                 <h1>Application Progress</h1>
-
                 <p>
-                  Follow your applications and
-                  record every step of the process.
+                  Follow your applications and record
+                  every step of the process.
                 </p>
               </div>
             </div>
@@ -1141,313 +1361,134 @@ function ProgressPage() {
                 </select>
               </div>
 
+              {/* Active applications remain visible. */}
               <div className="trackly-section-header">
                 <h2>
-                  My applications
+                  Active applications
                   <span className="trackly-count">
-                    {filteredJobs.length} jobs
+                    {activeJobs.length}{" "}
+                    {activeJobs.length === 1
+                      ? "job"
+                      : "jobs"}
                   </span>
                 </h2>
               </div>
 
-              <div className="trackly-table-wrap">
-                <table className="trackly-table">
-                  <thead>
-                    <tr>
-                      <th>Position / Company</th>
-                      <th>Location</th>
-                      <th>Category</th>
-                      <th>Deadline</th>
-                      <th>Current stage</th>
-                      <th></th>
-                    </tr>
-                  </thead>
+              {renderJobTable(
+                activeJobs,
+                "No active applications match your filters."
+              )}
 
-                  <tbody>
-                    {filteredJobs.map((job) => (
-                      <tr key={job.id}>
-                        <td>
-                          <button
-                            className="trackly-role-link"
-                            onClick={() =>
-                              openDetails(job)
-                            }
-                          >
-                            {job.title}
-                          </button>
+              {/* Completed applications use Freya's
+                  native details/summary pattern. */}
+              <details
+  className="trackly-completed"
+  style={{
+    marginTop: "24px",
+    borderTop: "1px solid #e5e7eb",
+    padding: "16px 12px 20px",
+  }}
+>
+  <summary
+    style={{
+      cursor: "pointer",
+      padding: "12px 8px",
+      fontSize: "14px",
+      fontWeight: 500,
+      lineHeight: 1.6,
+      color: "#475569",
+    }}
+  >
+    Completed applications
+    <span
+      style={{
+        marginLeft: "10px",
+        fontSize: "13px",
+        fontWeight: 400,
+        color: "#94a3b8",
+      }}
+    >
+      ({completedJobs.length})
+    </span>
+  </summary>
 
-                          <small>
-                            {job.company}
-                          </small>
-                        </td>
+                <p
+                  className="trackly-muted"
+                  style={{
+                    margin: "12px 4px",
+                  }}
+                >
+                  Applications marked as Offer or
+                  Rejected are stored here. You can
+                  still view their details or return
+                  them to active applications.
+                </p>
 
-                        <td>
-                          {job.location || "—"}
-                        </td>
-
-                        <td>
-                          {job.category || "—"}
-                        </td>
-
-                        <td>
-                          {job.deadline || "—"}
-                        </td>
-
-                        <td>
-                          {stageSelector(job)}
-                        </td>
-
-                        <td>
-                          <button
-                            className="trackly-detail-link"
-                            onClick={() =>
-                              openDetails(job)
-                            }
-                          >
-                            View details →
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {filteredJobs.length === 0 && (
-                  <div className="trackly-empty">
-                    No applications match your filters.
-                  </div>
+                {renderJobTable(
+                  completedJobs,
+                  "No completed applications match your filters."
                 )}
-              </div>
+              </details>
             </div>
 
+{/* Compact outcome snapshot */}
+<div className="trackly-analytics">
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 16,
+      flexWrap: "wrap",
+    }}
+  >
+    <div>
+      <h2>Application outcome summary</h2>
+      <p className="trackly-muted">
+        A quick overview of your recorded recruitment outcomes.
+      </p>
+    </div>
 
-            <div className="trackly-analytics">
-  <h2>Application outcome analytics</h2>
-  <p className="trackly-muted">
-    Understand your application outcomes and identify
-    patterns across job categories.
-  </p>
+    <a
+      href="/analytics"
+      className="trackly-primary"
+      style={{ textDecoration: "none", display: "inline-block" }}
+    >
+      View detailed analytics →
+    </a>
+  </div>
 
   <div className="trackly-metrics">
     {[
-      {
-        label: "OA invitation rate",
-        value: analytics?.oaInvitationRate ??
-          (submittedJobs.length
-            ? reachedOA / submittedJobs.length
-            : 0),
-        count: analytics?.reachedOA ?? reachedOA,
-      },
-      {
-        label: "Interview invitation rate",
-        value: analytics?.interviewInvitationRate ??
-          (submittedJobs.length
-            ? reachedInterview / submittedJobs.length
-            : 0),
-        count: analytics?.reachedInterview ??
-          reachedInterview,
-      },
-      {
-        label: "Offer rate",
-        value: analytics?.offerRate ?? 0,
-        count: analytics?.reachedOffer ?? 0,
-      },
-      {
-        label: "Rejection rate",
-        value: analytics?.rejectionRate ?? 0,
-        count: analytics?.rejected ?? 0,
-      },
-    ].map((metric) => (
-      <div key={metric.label}>
-        <span>{metric.label}</span>
+      ["OA invitation rate", analytics?.oaInvitationRate, analytics?.reachedOA],
+      [
+        "Interview invitation rate",
+        analytics?.interviewInvitationRate,
+        analytics?.reachedInterview,
+      ],
+      ["Offer rate", analytics?.offerRate, analytics?.reachedOffer],
+      ["Rejection rate", analytics?.rejectionRate, analytics?.rejected],
+    ].map(([label, rate, count]) => (
+      <div key={String(label)}>
+        <span>{label}</span>
         <strong>
-          {(metric.value * 100).toFixed(1)}%
+          {typeof rate === "number"
+            ? `${(rate * 100).toFixed(1)}%`
+            : "—"}
         </strong>
-        <small style={{ display: "block", marginTop: 6 }}>
-          {metric.count} of{" "}
-          {analytics?.totalSubmitted ??
-            submittedJobs.length} applications
+        <small>
+          {count ?? 0} of {analytics?.totalSubmitted ?? 0} applications
         </small>
       </div>
     ))}
   </div>
-
-  <div style={{ marginTop: 30 }}>
-    <h3>Interview outcomes by job category</h3>
-    <p className="trackly-muted">
-      Compare observed interview invitation rates
-      with estimates adjusted for sample size.
-    </p>
-
-    {analytics?.categories?.length ? (
-      <div style={{ display: "grid", gap: 18, marginTop: 20 }}>
-        {analytics.categories.slice(0, 5).map((category) => (
-          <div key={category.key}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 8,
-                flexWrap: "wrap",
-              }}
-            >
-              <strong>{category.category}</strong>
-              <span className="trackly-muted">
-                {category.interviewCount} /{" "}
-                {category.applicationCount} interviews
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "115px minmax(0, 1fr) 55px",
-                gap: 10,
-                alignItems: "center",
-                marginBottom: 6,
-              }}
-            >
-              <small>Observed</small>
-              <div
-                style={{
-                  background: "#e5e7eb",
-                  borderRadius: 6,
-                  height: 12,
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${category.interviewRate * 100}%`,
-                    height: "100%",
-                    background: "#64748b",
-                  }}
-                />
-              </div>
-              <small>
-                {(category.interviewRate * 100).toFixed(1)}%
-              </small>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "115px minmax(0, 1fr) 55px",
-                gap: 10,
-                alignItems: "center",
-              }}
-            >
-              <small>Adjusted</small>
-              <div
-                style={{
-                  background: "#e5e7eb",
-                  borderRadius: 6,
-                  height: 12,
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${
-                      category.adjustedInterviewRate * 100
-                    }%`,
-                    height: "100%",
-                    background: "#6366f1",
-                  }}
-                />
-              </div>
-              <small>
-                {(
-                  category.adjustedInterviewRate * 100
-                ).toFixed(1)}%
-              </small>
-            </div>
-
-            <small
-              className="trackly-muted"
-              style={{ display: "block", marginTop: 6 }}
-            >
-              {category.applicationCount < 5
-                ? "Very limited data — interpret cautiously."
-                : category.applicationCount < 15
-                  ? "Limited data — estimates may change."
-                  : "More observations available."}
-            </small>
-          </div>
-        ))}
-      </div>
-    ) : (
-      <p className="trackly-muted">
-        Add applications to see category comparisons.
-      </p>
-    )}
-
-    {analytics && analytics.categories.length > 5 && (
-      <p className="trackly-muted" style={{ marginTop: 16 }}>
-        Showing the five largest categories out of{" "}
-        {analytics.categories.length}.
-      </p>
-    )}
-  </div>
-
-  <div style={{ marginTop: 30 }}>
-    <h3>What your results suggest</h3>
-    {analytics?.insights?.length ? (
-      <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-        {analytics.insights.map((insight, index) => (
-          <p
-            key={index}
-            style={{
-              margin: 0,
-              padding: "12px 16px",
-              background: "rgba(99, 102, 241, 0.06)",
-              borderRadius: 8,
-              lineHeight: 1.6,
-            }}
-          >
-            {insight}
-          </p>
-        ))}
-      </div>
-    ) : (
-      <p className="trackly-muted">
-        Your personalized insights will appear here
-        as you track more applications.
-      </p>
-    )}
-  </div>
-
-  <details style={{ marginTop: 24 }}>
-    <summary style={{ cursor: "pointer" }}>
-      How are adjusted estimates calculated?
-    </summary>
-    <p className="trackly-muted" style={{ marginTop: 12 }}>
-      {analytics?.methodology.description ??
-        "Adjusted estimates account for differences in sample size."}
-    </p>
-    <p className="trackly-muted">
-      An observed rate is the number of applications
-      reaching an interview divided by the number of
-      submitted applications. An adjusted estimate
-      also considers the overall interview rate, so
-      a category with only one or two applications
-      does not automatically appear exceptionally
-      successful or unsuccessful.
-    </p>
-    <p className="trackly-muted">
-      These numbers describe recorded outcomes, not
-      guaranteed future probabilities. Applications
-      still in progress can lower the observed rates.
-    </p>
-  </details>
 </div>
 
             <p className="trackly-hint">
-              Summary statistics include all
-              submitted applications. Filters only
-              affect the table. Application data
-              is stored in PostgreSQL.
+              Summary statistics include all submitted
+              applications. Filters affect both the
+              Active and Completed tables. Application
+              data is stored in PostgreSQL.
             </p>
           </>
         )}
@@ -1490,6 +1531,7 @@ function ProgressPage() {
             <div className="trackly-modal-options">
               <div>
                 <strong>Record change</strong>
+
                 <p>
                   Add a new timeline event. Previous
                   events remain in the history and
@@ -1499,6 +1541,7 @@ function ProgressPage() {
 
               <div>
                 <strong>Correct mistake</strong>
+
                 <p>
                   Open Job Details to delete an
                   incorrect timeline event instead.
@@ -1571,9 +1614,7 @@ function ProgressPage() {
               .
             </p>
 
-            <p>
-              Do you want to continue?
-            </p>
+            <p>Do you want to continue?</p>
 
             <div className="trackly-modal-actions">
               <button

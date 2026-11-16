@@ -91,9 +91,79 @@ router.get("/", async (_req, res) => {
   }
 });
 
+
+ // ----------------------------------------
+ // Analytics helpers
+ // ----------------------------------------
+
+ type AnalyticsJob = {
+  category: string | null;
+  stage: string;
+  stageEvents: { stage: string }[];
+};
+
+function hasReachedStage(
+  job: AnalyticsJob,
+  matches: (stage: string) => boolean
+): boolean {
+  return (
+    matches(job.stage) ||
+    job.stageEvents.some((event) => matches(event.stage))
+  );
+}
+
+function hasReachedOA(job: AnalyticsJob): boolean {
+  return hasReachedStage(
+    job,
+    (stage) => stage.toLowerCase() === "online assessment"
+  );
+}
+
+function hasReachedInterview(job: AnalyticsJob): boolean {
+  return hasReachedStage(
+    job,
+    (stage) => stage.toLowerCase().includes("interview")
+  );
+}
+
+function hasReachedOffer(job: AnalyticsJob): boolean {
+  return hasReachedStage(
+    job,
+    (stage) => stage.toLowerCase() === "offer"
+  );
+}
+
+function getAnalyticsGroup(job: AnalyticsJob): string {
+  return job.category?.trim() || "Uncategorized";
+}
+
+function rate(successes: number, total: number): number {
+  return total > 0 ? successes / total : 0;
+}
+
+// Empirical-Bayes-style smoothing:
+// use the overall interview rate as a shared baseline,
+// with light smoothing to avoid extreme 0%/100% priors.
+//
+// Prior strength = 8 equivalent observations.
+// This is a practical heuristic, not a fully fitted
+// hierarchical Bayesian model.
+function adjustedInterviewRate(
+  successes: number,
+  total: number,
+  baseline: number
+): number {
+  const priorStrength = 8;
+
+  return (
+    (successes + priorStrength * baseline) /
+    (total + priorStrength)
+  );
+}
+
 // ----------------------------------------
 // GET /api/progress/analytics
-// Calculate statistics from recorded history
+// Overall outcomes + category comparisons
 // ----------------------------------------
 
 router.get("/analytics", async (_req, res) => {
@@ -107,37 +177,228 @@ router.get("/analytics", async (_req, res) => {
 
     const total = jobs.length;
 
-    const reachedOA = jobs.filter((job) =>
-      job.stageEvents.some(
-        (event) =>
-          event.stage === "Online Assessment"
-      )
-    ).length;
-
-    const reachedInterview = jobs.filter((job) =>
-      job.stageEvents.some((event) =>
-        event.stage.toLowerCase().includes("interview")
-      )
-    ).length;
+    const reachedOA = jobs.filter(hasReachedOA).length;
+    const reachedInterview =
+      jobs.filter(hasReachedInterview).length;
+    const reachedOffer = jobs.filter(hasReachedOffer).length;
 
     const count = (stage: string) =>
       jobs.filter((job) => job.stage === stage).length;
 
+    const rejected = count("Rejected");
+
+    // Preserve existing frontend response fields.
+    const awaitingResponse = count("Applied");
+    const onlineAssessment = count("Online Assessment");
+    const interviewing = jobs.filter((job) =>
+      job.stage.toLowerCase().includes("interview")
+    ).length;
+    const offers = count("Offer");
+
+    // The overall baseline is deliberately smoothed.
+    // With no applications, it is not interpreted as
+    // evidence of a 50% interview probability.
+    const baseline =
+      (reachedInterview + 1) / (total + 2);
+
+    // Group by existing category labels.
+    // Case and surrounding whitespace are normalized,
+    // but different role names are not merged yet.
+    const groupedJobs = new Map<
+      string,
+      typeof jobs
+    >();
+
+    for (const job of jobs) {
+      const name = getAnalyticsGroup(job);
+      const key = name.toLocaleLowerCase("en");
+
+      const existing = groupedJobs.get(key);
+
+      if (existing) {
+        existing.push(job);
+      } else {
+        groupedJobs.set(key, [job]);
+      }
+    }
+
+    const categoryStats = Array.from(
+      groupedJobs.entries()
+    ).map(([key, categoryJobs]) => {
+      const applicationCount = categoryJobs.length;
+
+      const oaCount =
+        categoryJobs.filter(hasReachedOA).length;
+      const interviewCount =
+        categoryJobs.filter(hasReachedInterview).length;
+      const offerCount =
+        categoryJobs.filter(hasReachedOffer).length;
+      const rejectionCount = categoryJobs.filter(
+        (job) => job.stage === "Rejected"
+      ).length;
+
+      const pendingCount = categoryJobs.filter(
+        (job) =>
+          job.stage !== "Rejected" &&
+          !hasReachedInterview(job) &&
+          !hasReachedOffer(job)
+      ).length;
+
+      return {
+        key,
+        category: getAnalyticsGroup(categoryJobs[0]),
+        applicationCount,
+        oaCount,
+        interviewCount,
+        offerCount,
+        rejectionCount,
+        pendingCount,
+        oaRate: rate(oaCount, applicationCount),
+        interviewRate: rate(
+          interviewCount,
+          applicationCount
+        ),
+        offerRate: rate(offerCount, applicationCount),
+        adjustedInterviewRate: adjustedInterviewRate(
+          interviewCount,
+          applicationCount,
+          baseline
+        ),
+        evidenceLevel:
+          applicationCount < 5
+            ? "very_limited"
+            : applicationCount < 15
+              ? "limited"
+              : "developing",
+      };
+    });
+
+    // Show the largest categories first.
+    // The frontend can later display only the top five.
+    categoryStats.sort(
+      (a, b) =>
+        b.applicationCount - a.applicationCount ||
+        a.category.localeCompare(b.category)
+    );
+
+    const insights: string[] = [];
+
+    if (total === 0) {
+      insights.push(
+        "Start recording applications to discover patterns in your job search."
+      );
+    } else {
+      insights.push(
+        `You've tracked ${total} application${total === 1 ? "" : "s"} so far. ` +
+        `${reachedInterview} ${reachedInterview === 1 ? "has" : "have"} reached an interview stage.`
+      );
+
+      if (total < 10) {
+        insights.push(
+          "Your application history is still small. Keep tracking outcomes before drawing strong conclusions."
+        );
+      }
+
+      const comparable = categoryStats.filter(
+        (category) =>
+          category.category !== "Uncategorized" &&
+          category.applicationCount >= 5
+      );
+
+      if (comparable.length >= 2) {
+        const ranked = [...comparable].sort(
+          (a, b) =>
+            b.adjustedInterviewRate -
+            a.adjustedInterviewRate
+        );
+
+        const strongest = ranked[0];
+        const runnerUp = ranked[1];
+
+        if (
+          strongest.adjustedInterviewRate >
+          runnerUp.adjustedInterviewRate + 0.05
+        ) {
+          insights.push(
+            `${strongest.category} currently has the highest adjusted interview estimate among your categories with at least five applications. ` +
+            `It has ${strongest.interviewCount} interview invitations from ${strongest.applicationCount} applications. ` +
+            "This is a promising pattern, not proof that this category guarantees better results."
+          );
+        } else {
+          insights.push(
+            "Your leading categories have similar adjusted interview estimates. " +
+            "There isn't a clear reason to prioritize one based on interview outcomes alone."
+          );
+        }
+      } else if (categoryStats.length >= 2) {
+        insights.push(
+          "You have applications across several categories, but there isn't enough data yet for a meaningful comparison. " +
+          "Keep recording outcomes as employers respond."
+        );
+      }
+
+      const largest = categoryStats[0];
+
+      if (
+        largest &&
+        largest.applicationCount >= 5 &&
+        largest.pendingCount / largest.applicationCount >= 0.6
+      ) {
+        insights.push(
+          `Many ${largest.category} applications have not yet reached an interview or offer, or a recorded rejection. ` +
+          "Some may still be in progress, so avoid interpreting the current response rate as a final result."
+        );
+      }
+
+      const tinyExtreme = categoryStats.find(
+        (category) =>
+          category.applicationCount <= 3 &&
+          category.interviewRate === 1
+      );
+
+      if (tinyExtreme) {
+        insights.push(
+          `${tinyExtreme.category} has a 100% observed interview rate, but that's based on only ${tinyExtreme.applicationCount} application${tinyExtreme.applicationCount === 1 ? "" : "s"}. ` +
+          "The adjusted estimate is more cautious because the sample is very small."
+        );
+      }
+    }
+
     res.json({
+      // Existing fields — unchanged
       totalSubmitted: total,
-      awaitingResponse: count("Applied"),
-      onlineAssessment: count("Online Assessment"),
-      interviewing: jobs.filter((job) =>
-        job.stage.toLowerCase().includes("interview")
-      ).length,
-      offers: count("Offer"),
-      rejected: count("Rejected"),
-      oaInvitationRate: total
-        ? reachedOA / total
-        : 0,
-      interviewInvitationRate: total
-        ? reachedInterview / total
-        : 0,
+      awaitingResponse,
+      onlineAssessment,
+      interviewing,
+      offers,
+      rejected,
+      oaInvitationRate: rate(reachedOA, total),
+      interviewInvitationRate: rate(
+        reachedInterview,
+        total
+      ),
+
+      // New overall outcome fields
+      reachedOA,
+      reachedInterview,
+      reachedOffer,
+      offerRate: rate(reachedOffer, total),
+      rejectionRate: rate(rejected, total),
+
+      // New category analysis
+      categories: categoryStats,
+      insights,
+
+      // Explain the estimation method to the frontend
+      methodology: {
+        name: "Bayesian-adjusted interview estimate",
+        priorStrength: 8,
+        baselineInterviewRate: baseline,
+        description:
+          "Adjusted estimates combine each category's observed interview rate with a smoothed overall baseline. " +
+          "Categories with fewer applications receive more adjustment. " +
+          "These estimates are descriptive and should not be interpreted as guaranteed future outcomes.",
+      },
     });
   } catch (error) {
     console.error("Failed to load analytics:", error);
@@ -147,6 +408,7 @@ router.get("/analytics", async (_req, res) => {
     });
   }
 });
+
 
 // ----------------------------------------
 // GET /api/progress/:id/available-stages

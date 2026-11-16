@@ -1048,20 +1048,6 @@ function ProgressPage() {
     (job) => job.stage === "Online Assessment"
   ).length;
 
-  const reachedOA = submittedJobs.filter(
-    (job) =>
-      job.history.some(
-        (event) =>
-          event.stage === "Online Assessment"
-      )
-  ).length;
-
-  const reachedInterview = submittedJobs.filter(
-    (job) =>
-      job.history.some((event) =>
-        isInterview(event.stage)
-      )
-  ).length;
 
   const locations = [
     ...new Set(

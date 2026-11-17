@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -17,10 +17,12 @@ import Sidebar from "./Sidebar";
 import "./Trackly.css";
 
 type Outcome = "oa" | "interview" | "offer";
+type CategorySource = "manual" | "inferred" | "uncategorized";
 
 type CategoryAnalytics = {
   key: string;
   category: string;
+  field?: string;
   applicationCount: number;
   oaCount: number;
   interviewCount: number;
@@ -34,6 +36,18 @@ type CategoryAnalytics = {
   adjustedInterviewRate: number;
   adjustedOfferRate: number;
   evidenceLevel: string;
+};
+
+type JobCategory = {
+  id: number;
+  company: string;
+  title: string;
+  category: string;
+  savedCategory: string | null;
+  source: CategorySource;
+  field: string;
+  role: string;
+  normalizedTitle: string;
 };
 
 type Analytics = {
@@ -51,7 +65,24 @@ type Analytics = {
   offerRate: number;
   rejectionRate: number;
   categories: CategoryAnalytics[];
+  fieldCategories: CategoryAnalytics[];
+  roleCategories: CategoryAnalytics[];
+  defaultCategoryLevel: "field" | "role";
+  taxonomy: Record<string, string[]>;
+  groupedTitles: {
+    normalizedTitle: string;
+    exampleTitle: string;
+    count: number;
+    jobIds: number[];
+    field: string;
+    role: string;
+    hasManualOverrides: boolean;
+  }[];
+  jobCategories: JobCategory[];
+  categoryOptions: string[];
   insights: string[];
+  dataQualityNotes?: string[];
+  classificationCoverage?: { classified: number; unclassified: number; total: number };
   methodology: {
     description: string;
     priorStrength: number;
@@ -115,6 +146,28 @@ function evidenceMessage(count: number): string {
   return "Developing sample";
 }
 
+const buttonStyle = {
+  border: "1px solid #dfe3ed",
+  borderRadius: 9,
+  padding: "9px 14px",
+  background: "#ffffff",
+  color: "#475569",
+  fontWeight: 600,
+  cursor: "pointer",
+  fontSize: 13,
+} as const;
+
+const primaryButtonStyle = {
+  ...buttonStyle,
+  background: "#7565d9",
+  color: "#ffffff",
+  borderColor: "#7565d9",
+};
+
+// ========================================
+// APPLICATION STATUS DONUT
+// ========================================
+
 function ApplicationStatusDonut({
   analytics,
 }: {
@@ -153,8 +206,6 @@ function ApplicationStatusDonut({
     0
   );
 
-  // Include applications in custom or other stages.
-  // Each application belongs to one current-stage group.
   const other = Math.max(
     0,
     analytics.totalSubmitted - counted
@@ -175,8 +226,7 @@ function ApplicationStatusDonut({
   if (analytics.totalSubmitted === 0) {
     return (
       <p className="trackly-muted" style={{ marginTop: 20 }}>
-        Add applications to see your current status
-        distribution.
+        Add applications to see your current status distribution.
       </p>
     );
   }
@@ -228,8 +278,7 @@ function ApplicationStatusDonut({
               contentStyle={{
                 borderRadius: 12,
                 border: "1px solid #e5e7eb",
-                boxShadow:
-                  "0 8px 24px rgba(0,0,0,0.08)",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
               }}
             />
           </PieChart>
@@ -255,6 +304,7 @@ function ApplicationStatusDonut({
           >
             {analytics.totalSubmitted}
           </div>
+
           <div
             style={{
               fontSize: 12,
@@ -325,6 +375,10 @@ function ApplicationStatusDonut({
   );
 }
 
+// ========================================
+// CATEGORY OUTCOME CHART
+// ========================================
+
 function OutcomeChart({
   categories,
   outcome,
@@ -352,10 +406,7 @@ function OutcomeChart({
     );
   }
 
-  const chartWidth = Math.max(
-    560,
-    data.length * 125
-  );
+  const chartWidth = Math.max(560, data.length * 125);
 
   return (
     <>
@@ -419,21 +470,15 @@ function OutcomeChart({
                   `${Number(value).toFixed(1)}%`,
                   String(name),
                 ]}
-                labelFormatter={(label) =>
-                  String(label)
-                }
+                labelFormatter={(label) => String(label)}
                 contentStyle={{
                   borderRadius: 12,
                   border: "1px solid #e5e7eb",
-                  boxShadow:
-                    "0 8px 24px rgba(0,0,0,0.08)",
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
                 }}
               />
 
-              <Legend
-                verticalAlign="top"
-                height={40}
-              />
+              <Legend verticalAlign="top" height={40} />
 
               <Bar
                 name="Observed"
@@ -498,6 +543,10 @@ function OutcomeChart({
   );
 }
 
+// ========================================
+// CONNECTED RECRUITMENT FUNNEL
+// ========================================
+
 function RecruitmentFunnel({
   analytics,
 }: {
@@ -510,146 +559,439 @@ function RecruitmentFunnel({
       color: "#4b79b9",
     },
     {
-      label: "Reached Online Assessment",
+      label: "Online Assessment",
       count: analytics.reachedOA,
       color: "#6489cf",
     },
     {
-      label: "Reached Interview",
+      label: "Interview",
       count: analytics.reachedInterview,
       color: "#827bd3",
     },
     {
-      label: "Received Offer",
+      label: "Offer",
       count: analytics.reachedOffer,
-      color: "#9a78c9",
+      color: "#34b399",
     },
   ];
 
-  const maxWidth = 650;
-  const minWidth = 270;
   const total = analytics.totalSubmitted;
 
-  const widths = steps.map((step, index) => {
-    if (index === 0) return maxWidth;
-    if (total === 0) return minWidth;
-
+  if (total === 0) {
     return (
-      minWidth +
-      (maxWidth - minWidth) *
-        (step.count / total)
+      <p
+        className="trackly-muted"
+        style={{ marginTop: 20 }}
+      >
+        Add submitted applications to see your recruitment funnel.
+      </p>
     );
-  });
+  }
+
+  const centerX = 390;
+  const topY = 25;
+  const stageHeight = 92;
+  const maxWidth = 660;
+
+  const centerWidths = steps.map(
+    (step) =>
+      maxWidth *
+      (Math.max(0, step.count) / total)
+  );
+
+  const boundaryWidths = [
+    centerWidths[0],
+    ...centerWidths.slice(0, -1).map(
+      (width, index) =>
+        (width + centerWidths[index + 1]) / 2
+    ),
+    centerWidths[centerWidths.length - 1],
+  ];
+
+  const hasNonMonotonicCounts = steps.some(
+    (step, index) =>
+      index > 0 &&
+      step.count > steps[index - 1].count
+  );
 
   return (
-    <div style={{ marginTop: 20 }}>
-      <svg
-        viewBox="0 0 760 390"
-        role="img"
-        aria-label="Recruitment milestone funnel"
+    <div style={{ marginTop: 24 }}>
+      <div
         style={{
           width: "100%",
-          maxWidth: 820,
+          overflowX: "auto",
         }}
       >
-        {steps.map((step, index) => {
-          const y = 10 + index * 96;
-          const topWidth = widths[index];
-
-          const bottomWidth =
-            index < steps.length - 1
-              ? widths[index + 1]
-              : Math.max(230, topWidth - 40);
-
-          const leftTop =
-            380 - topWidth / 2;
-          const rightTop =
-            380 + topWidth / 2;
-          const leftBottom =
-            380 - bottomWidth / 2;
-          const rightBottom =
-            380 + bottomWidth / 2;
-
-          const points = [
-            `${leftTop},${y}`,
-            `${rightTop},${y}`,
-            `${rightBottom},${y + 82}`,
-            `${leftBottom},${y + 82}`,
-          ].join(" ");
-
-          const overallRate =
-            total > 0
-              ? `${(
-                  (step.count / total) *
-                  100
-                ).toFixed(1)}%`
-              : "—";
-
-          return (
-            <g key={step.label}>
-              <polygon
-                points={points}
-                fill={step.color}
+        <svg
+          viewBox="0 0 780 425"
+          role="img"
+          aria-label="Data-proportional recruitment funnel"
+          style={{
+            display: "block",
+            width: "100%",
+            minWidth: 520,
+            maxWidth: 850,
+            margin: "0 auto",
+            overflow: "visible",
+          }}
+        >
+          <defs>
+            <filter
+              id="trackly-funnel-shadow"
+              x="-20%"
+              y="-20%"
+              width="140%"
+              height="140%"
+            >
+              <feDropShadow
+                dx="0"
+                dy="5"
+                stdDeviation="7"
+                floodColor="#293454"
+                floodOpacity="0.12"
               />
+            </filter>
+          </defs>
 
-              <text
-                x="380"
-                y={y + 30}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight="600"
-                fill="white"
-              >
-                {step.label}
-              </text>
+          <g filter="url(#trackly-funnel-shadow)">
+            {steps.map((step, index) => {
+              const y1 = topY + index * stageHeight;
+              const y2 = y1 + stageHeight;
+              const middleY = (y1 + y2) / 2;
 
-              <text
-                x="380"
-                y={y + 55}
-                textAnchor="middle"
-                fontSize="21"
-                fontWeight="700"
-                fill="white"
-              >
-                {step.count}
+              const w1 = boundaryWidths[index];
+              const w2 = boundaryWidths[index + 1];
+              const wm = centerWidths[index];
 
-                <tspan
-                  fontSize="12"
-                  fontWeight="400"
-                  dx="10"
-                >
-                  {overallRate}
-                </tspan>
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+              const points = [
+                `${centerX - w1 / 2},${y1}`,
+                `${centerX + w1 / 2},${y1}`,
+                `${centerX + wm / 2},${middleY}`,
+                `${centerX + w2 / 2},${y2}`,
+                `${centerX - w2 / 2},${y2}`,
+                `${centerX - wm / 2},${middleY}`,
+              ].join(" ");
+
+              const rate = percentage(
+                step.count / total
+              );
+
+              const availableWidth = Math.max(
+                0,
+                wm - 12
+              );
+
+              const labelFontSize = Math.min(
+                15,
+                Math.max(
+                  7,
+                  availableWidth /
+                    (step.label.length * 0.58)
+                )
+              );
+
+              const valueText =
+                `${step.count} · ${rate}`;
+
+              const valueFontSize = Math.min(
+                17,
+                Math.max(
+                  7,
+                  availableWidth /
+                    (valueText.length * 0.58)
+                )
+              );
+
+              const labelVisible =
+                step.count > 0 &&
+                availableWidth >= 24;
+
+              return (
+                <g key={step.label}>
+                  <polygon
+                    points={points}
+                    fill={step.color}
+                    stroke="rgba(255,255,255,0.65)"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  >
+                    <title>
+                      {`${step.label}: ${step.count} applications (${rate} of submitted)`}
+                    </title>
+                  </polygon>
+
+                  {labelVisible && (
+                    <g
+                      fill="#ffffff"
+                      textAnchor="middle"
+                      pointerEvents="none"
+                    >
+                      <text
+                        x={centerX}
+                        y={middleY - 8}
+                        fontSize={labelFontSize}
+                        fontWeight="600"
+                      >
+                        {step.label}
+                      </text>
+
+                      <text
+                        x={centerX}
+                        y={middleY + 19}
+                        fontSize={valueFontSize}
+                        fontWeight="700"
+                      >
+                        {valueText}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
 
       <p
         className="trackly-muted"
         style={{
-          marginTop: 8,
-          lineHeight: 1.6,
+          marginTop: 16,
+          lineHeight: 1.7,
+          textAlign: "center",
+          maxWidth: 760,
+          marginLeft: "auto",
+          marginRight: "auto",
         }}
       >
-        This funnel displays recorded recruitment
-        milestones, not verified step-by-step transitions.
-        An application may reach an interview or receive
-        an offer without a recorded online assessment.
-        Percentages use all tracked applications as
-        the denominator.
+        Funnel widths at each stage's midpoint are
+        proportional to the number of applications
+        reaching that milestone. Percentages use all
+        submitted applications as the denominator.
+      </p>
+
+      {hasNonMonotonicCounts && (
+        <p
+          className="trackly-muted"
+          style={{
+            marginTop: 8,
+            fontSize: 12,
+            lineHeight: 1.6,
+            textAlign: "center",
+          }}
+        >
+          Some later milestones have higher recorded
+          counts than earlier ones. This may reflect
+          skipped stages or incomplete stage histories.
+          All displayed counts are preserved.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ========================================
+// COLLAPSIBLE CATEGORY EDITOR
+// ========================================
+
+function CompactRolePicker({
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  options: { field: string; role: string }[];
+  disabled: boolean;
+  onChange: (role: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    return () => document.removeEventListener("mousedown", onPointer);
+  }, [open]);
+
+  const filtered = options.filter((item) =>
+    `${item.field} ${item.role}`.toLowerCase().includes(query.toLowerCase())
+  );
+
+  return (
+    <div ref={containerRef} style={{ position: "relative", flex: "1 1 230px", minWidth: 0 }}>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        onClick={() => { setOpen((previous) => !previous); setQuery(""); }}
+        style={{ ...buttonStyle, width: "100%", textAlign: "left", display: "flex", justifyContent: "space-between", gap: 12 }}
+      >
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open && !disabled && (
+        <div style={{ position: "absolute", top: "calc(100% + 5px)", left: 0, width: "100%", minWidth: 230, zIndex: 30, background: "#fff", border: "1px solid #dfe3ed", borderRadius: 10, boxShadow: "0 12px 30px rgba(25,35,60,.16)", padding: 7, boxSizing: "border-box" }}>
+          <input
+            autoFocus
+            aria-label="Search available roles"
+            placeholder="Search field or role..."
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
+            style={{ width: "100%", boxSizing: "border-box", padding: "9px", border: "1px solid #e2e8f0", borderRadius: 7, marginBottom: 6 }}
+          />
+          <div role="listbox" aria-label="Job roles" style={{ maxHeight: 210, overflowY: "auto", overscrollBehavior: "contain" }}>
+            {filtered.map(({ field, role }) => (
+              <button key={`${field}:${role}`} type="button" role="option" aria-selected={value === role}
+                onClick={() => { onChange(role); setOpen(false); }}
+                style={{ width: "100%", display: "block", textAlign: "left", border: 0, borderRadius: 6, padding: "9px 10px", background: value === role ? "#eeeaff" : "transparent", cursor: "pointer", color: "#334155" }}
+              >
+                <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>{role}</span>
+                <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>{field}</span>
+              </button>
+            ))}
+            {filtered.length === 0 && <p className="trackly-muted" style={{ padding: 8 }}>No matching roles</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ManageJobCategories({
+  analytics,
+  onUpdated,
+}: {
+  analytics: Analytics;
+  onUpdated: (data: Analytics) => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [busyTitle, setBusyTitle] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  const options = [
+    { field: "Other", role: "Unclassified" },
+    ...Object.entries(analytics.taxonomy).flatMap(([field, roles]) =>
+      roles.map((role) => ({ field, role }))
+    ),
+  ];
+
+  const filtered = analytics.groupedTitles.filter((group) =>
+    `${group.exampleTitle} ${group.field} ${group.role} ${group.normalizedTitle}`
+      .toLowerCase().includes(search.toLowerCase().trim())
+  );
+  const visible = showAll ? filtered : filtered.slice(0, 6);
+
+  async function save(group: Analytics["groupedTitles"][number], role: string | null) {
+    if (busyTitle !== null) return;
+    setBusyTitle(group.normalizedTitle);
+    setMessage("");
+    setError("");
+    try {
+      const response = await fetch("/api/progress/category-by-title", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: group.exampleTitle, role }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Unable to update matching titles.");
+      }
+      const result: { updatedCount: number } = await response.json();
+      const refreshed = await fetch("/api/progress/analytics");
+      if (!refreshed.ok) throw new Error("Saved, but analytics could not refresh.");
+      onUpdated(await refreshed.json() as Analytics);
+      setDrafts((previous) => { const next = { ...previous }; delete next[group.normalizedTitle]; return next; });
+      setMessage(`${result.updatedCount} application(s) updated for “${group.exampleTitle}”.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save classification.");
+    } finally {
+      setBusyTitle(null);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 18, padding: 20, background: "#f8f9fd", border: "1px solid #e5e7f0", borderRadius: 14 }}>
+      <h3 style={{ margin: 0, fontSize: 16, color: "#25324b" }}>Manage job classifications</h3>
+      <p className="trackly-muted" style={{ fontSize: 12, marginTop: 6 }}>
+        Matching job titles are grouped together. One correction updates every matching application, including planned jobs.
+      </p>
+      <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setShowAll(false); }}
+        placeholder="Search job titles or categories..." aria-label="Search job titles"
+        style={{ width: "100%", maxWidth: 460, padding: "11px 14px", borderRadius: 10, border: "1px solid #dfe3ed", boxSizing: "border-box", marginTop: 8 }} />
+      {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
+      {message && <p role="status" style={{ color: "#23805e", fontSize: 13 }}>{message}</p>}
+      <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+        {visible.map((group) => {
+          const selected = drafts[group.normalizedTitle] ?? group.role;
+          const changed = selected !== group.role;
+          const busy = busyTitle !== null;
+          return (
+            <div key={group.normalizedTitle} style={{ padding: "15px 16px", border: "1px solid #e8eaf2", background: "#fff", borderRadius: 11 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div>
+                  <strong style={{ fontSize: 14, color: "#25324b" }}>{group.exampleTitle}</strong>
+                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
+                    {group.count} application{group.count !== 1 ? "s" : ""} · {group.field} / {group.role}
+                  </div>
+                </div>
+                {group.hasManualOverrides && <span style={{ fontSize: 11, color: "#6755c5" }}>Manual override</span>}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                <CompactRolePicker value={selected} options={options} disabled={busy}
+                  onChange={(role) => setDrafts((previous) => ({ ...previous, [group.normalizedTitle]: role }))} />
+                <button type="button" style={{ ...primaryButtonStyle, opacity: !changed || busy ? .5 : 1 }}
+                  disabled={!changed || busy} onClick={() => void save(group, selected)}>
+                  {busyTitle === group.normalizedTitle ? "Saving..." : "Save"}
+                </button>
+                <button type="button" style={buttonStyle} disabled={busy || !group.hasManualOverrides}
+                  onClick={() => void save(group, null)}>Reset to Auto</button>
+              </div>
+              {changed && <p style={{ fontSize: 12, color: "#7565d9", marginBottom: 0 }}>Unsaved change — click Save to apply.</p>}
+            </div>
+          );
+        })}
+      </div>
+      {filtered.length === 0 && <p className="trackly-muted">No matching job titles.</p>}
+      {filtered.length > 6 && (
+        <button type="button" style={{ ...buttonStyle, marginTop: 16 }} onClick={() => setShowAll((value) => !value)}>
+          {showAll ? "Show fewer" : `Show all ${filtered.length} title groups`}
+        </button>
+      )}
+      <p className="trackly-muted" style={{ fontSize: 12, marginTop: 16, lineHeight: 1.6 }}>
+        Manual corrections take precedence over automatic detection. Reset to Auto removes the saved override.
+        These corrections apply to existing matching titles; newly added jobs are classified automatically.
       </p>
     </div>
   );
 }
 
+// ========================================
+// MAIN ANALYTICS PAGE
+// ========================================
+
 function AnalyticsPage() {
+  const showBackToProgress =
+    new URLSearchParams(window.location.search).get("from") === "progress";
+
   const [analytics, setAnalytics] =
     useState<Analytics | null>(null);
 
   const [outcome, setOutcome] =
     useState<Outcome>("interview");
+
+  const [manageCategoriesOpen, setManageCategoriesOpen] =
+    useState(false);
+  const [categoryLevel, setCategoryLevel] = useState<"field" | "role" | null>(null);
+  const [showCategoryAnalysis, setShowCategoryAnalysis] = useState(true);
 
   const [loading, setLoading] =
     useState(true);
@@ -699,9 +1041,27 @@ function AnalyticsPage() {
     return () => controller.abort();
   }, []);
 
+  const insightNotes = analytics?.dataQualityNotes ?? [];
+  const meaningfulInsights = analytics?.insights ?? [];
+  const displayedCategories = analytics
+    ? (analytics.fieldCategories.length <= 1
+        ? analytics.roleCategories
+        : (categoryLevel ?? analytics.defaultCategoryLevel) === "field"
+          ? analytics.fieldCategories
+          : analytics.roleCategories)
+    : [];
+  const comparableCategories = displayedCategories.filter(
+    (category) => !/^(unclassified|uncategorized)$/i.test(category.category.trim())
+  );
+  const unclassifiedCount = analytics
+    ? analytics.roleCategories
+        .filter((category) => /^(unclassified|uncategorized)$/i.test(category.category.trim()))
+        .reduce((sum, category) => sum + category.applicationCount, 0)
+    : 0;
+
   return (
     <div className="trackly-shell">
-      <Sidebar currentPage="progress" />
+      <Sidebar currentPage="analytics" />
 
       <main className="trackly-main">
         <div className="trackly-topline">
@@ -714,15 +1074,16 @@ function AnalyticsPage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          className="trackly-back"
-          onClick={() =>
-            window.location.assign("/progress")
-          }
-        >
-          ← Back to Application Progress
-        </button>
+
+        {showBackToProgress && (
+          <button
+            type="button"
+            className="trackly-back"
+            onClick={() => window.location.assign("/progress")}
+          >
+            ← Back to Application Progress
+          </button>
+        )}
 
         <div className="trackly-heading">
           <div>
@@ -767,16 +1128,90 @@ function AnalyticsPage() {
             </section>
 
             <section className="trackly-analytics">
-              <h2>
-                Application outcomes by job category
-              </h2>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <h2 style={{ margin: 0 }}>Category analysis</h2>
+                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#475569", cursor: "pointer" }}>
+                  <input type="checkbox" checked={showCategoryAnalysis} onChange={(event) => setShowCategoryAnalysis(event.target.checked)} />
+                  Show category analysis
+                </label>
+              </div>
+              {showCategoryAnalysis && <>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: 16,
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ flex: "1 1 300px" }}>
+                  <h2>
+                    Application outcomes by job category
+                  </h2>
 
-              <p className="trackly-muted">
-                Compare recorded and
-                Bayesian-adjusted outcome rates
-                across job categories.
+                  <p className="trackly-muted">
+                    Compare recorded and
+                    Bayesian-adjusted outcome rates
+                    across job categories.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  aria-expanded={manageCategoriesOpen}
+                  aria-controls="trackly-category-editor"
+                  onClick={() =>
+                    setManageCategoriesOpen((open) => !open)
+                  }
+                  style={{
+                    ...buttonStyle,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    whiteSpace: "nowrap",
+                    marginTop: 3,
+                    background: manageCategoriesOpen
+                      ? "#f0edff"
+                      : "#ffffff",
+                    borderColor: manageCategoriesOpen
+                      ? "#bcb2ef"
+                      : "#dfe3ed",
+                    color: manageCategoriesOpen
+                      ? "#6755c5"
+                      : "#475569",
+                  }}
+                >
+                  <span aria-hidden="true">⚙</span>
+                  {manageCategoriesOpen
+                    ? "Close editor"
+                    : "Manage categories"}
+                </button>
+              </div>
+              {manageCategoriesOpen && (
+                <div id="trackly-category-editor">
+                  <ManageJobCategories
+                    analytics={analytics}
+                    onUpdated={setAnalytics}
+                  />
+                </div>
+              )}
+              {analytics.fieldCategories.length > 1 && (
+              <div role="group" aria-label="Category detail level" style={{ display: "flex", gap: 8, marginTop: 20, flexWrap: "wrap" }}>
+                {(["field", "role"] as const).map((level) => {
+                  const selected = (categoryLevel ?? analytics.defaultCategoryLevel) === level;
+                  return (
+                    <button key={level} type="button" aria-pressed={selected} onClick={() => setCategoryLevel(level)}
+                      style={{ ...buttonStyle, background: selected ? "#7565d9" : "#fff", borderColor: selected ? "#7565d9" : "#dfe3ed", color: selected ? "#fff" : "#475569" }}>
+                      {level === "field" ? "Broad fields" : "Specific roles"}
+                    </button>
+                  );
+                })}
+              </div>
+              )}
+              <p className="trackly-muted" style={{ fontSize: 12, marginTop: 10 }}>
+                Showing only categories with applications. Small samples are exploratory.
               </p>
-
               <div
                 role="group"
                 aria-label="Select recruitment outcome"
@@ -823,9 +1258,15 @@ function AnalyticsPage() {
               </div>
 
               <OutcomeChart
-                categories={analytics.categories}
+                categories={comparableCategories}
                 outcome={outcome}
               />
+
+              {unclassifiedCount > 0 && (
+                <p className="trackly-muted" style={{ fontSize: 12, marginTop: 12 }}>
+                  {unclassifiedCount} of {analytics.totalSubmitted} submitted application{analytics.totalSubmitted === 1 ? "" : "s"} {unclassifiedCount === 1 ? "is" : "are"} unclassified and excluded from the category comparison. You can review job titles under Manage categories. Overall application statistics still include them.
+                </p>
+              )}
 
               <p
                 className="trackly-muted"
@@ -837,6 +1278,9 @@ function AnalyticsPage() {
                 are smoothed estimates, not
                 predictions or guarantees.
               </p>
+
+
+              </>}
             </section>
 
             <section className="trackly-analytics">
@@ -857,7 +1301,7 @@ function AnalyticsPage() {
                 What your results suggest
               </h2>
 
-              {analytics.insights.length > 0 ? (
+              {meaningfulInsights.length > 0 ? (
                 <div
                   style={{
                     display: "grid",
@@ -865,7 +1309,7 @@ function AnalyticsPage() {
                     marginTop: 16,
                   }}
                 >
-                  {analytics.insights.map(
+                  {meaningfulInsights.map(
                     (insight, index) => (
                       <p
                         key={index}
@@ -900,32 +1344,23 @@ function AnalyticsPage() {
                     fontWeight: 600,
                   }}
                 >
-                  How are adjusted estimates
-                  calculated?
+                  How these statistics are calculated
                 </summary>
 
-                <p
-                  className="trackly-muted"
-                  style={{
-                    marginTop: 16,
-                    lineHeight: 1.7,
-                  }}
-                >
-                  {
-                    analytics.methodology
-                      .description
-                  }
-                </p>
-
-                <p className="trackly-muted">
-                  Pending applications, missing
-                  stage history, and small sample
-                  sizes can make recorded rates
-                  difficult to interpret.
-                  Outcomes can overlap: an offer
-                  does not require a recorded
-                  interview or online assessment.
-                </p>
+                <div className="trackly-muted" style={{ marginTop: 16, lineHeight: 1.7 }}>
+                  <p><strong>What is counted?</strong> Each submitted application contributes once to the total. A milestone counts if it appears as the current stage or in recorded stage history. Online assessments, interviews, and offers may overlap; a recorded offer does not imply that an interview was recorded.</p>
+                  <p><strong>Observed rates.</strong> For each job category and milestone, divide the number of applications with that milestone by all submitted applications in the category. Pending applications remain in the denominator, so these are recorded-to-date rates rather than final outcomes.</p>
+                  <p><strong>Bayesian-adjusted rates.</strong> The adjusted rate is (category milestone count + {analytics.methodology.priorStrength} × overall smoothed rate) / (category applications + {analytics.methodology.priorStrength}). The overall smoothed rate is (all recorded milestone counts + 1) / (all submitted applications + 2). The strength of {analytics.methodology.priorStrength} is a heuristic, not fitted from historical data.</p>
+                  <p><strong>How to interpret comparisons.</strong> Adjusted rates stabilize small groups toward the overall baseline; they are not confidence intervals, forecasts, or proof of differences between roles. Categories are assigned from job titles unless a saved manual override exists. Unclassified applications are excluded only from category comparisons, not overall totals.</p>
+                  {insightNotes.length > 0 && (
+                    <div style={{ marginTop: 16 }}>
+                      <strong style={{ color: "#475569" }}>Data quality and interpretation notes</strong>
+                      {insightNotes.map((note, index) => (
+                        <p key={index} style={{ marginTop: 8 }}>{note}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </details>
             </section>
           </>

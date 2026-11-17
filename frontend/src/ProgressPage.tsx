@@ -274,6 +274,22 @@ function ProgressPage() {
   const [stageFilter, setStageFilter] =
     useState("");
   const [sort, setSort] = useState("default");
+  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [activePage, setActivePage] = useState(1);
+  const [completedPage, setCompletedPage] = useState(1);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedBulkIds, setSelectedBulkIds] = useState<number[]>([]);
+  const [bulkStage, setBulkStage] = useState("");
+  const [bulkDate, setBulkDate] = useState(today());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+
+
+  // Filtering and sorting change which records belong to each page.
+  useEffect(() => {
+    setActivePage(1);
+    setCompletedPage(1);
+  }, [search, locationFilter, stageFilter, sort, rowsPerPage]);
 
   const [draftNotes, setDraftNotes] = useState("");
   const [message, setMessage] = useState("");
@@ -1097,16 +1113,224 @@ function ProgressPage() {
     (job) => isCompleted(job.stage)
   );
 
+  const activePageCount = Math.max(1, Math.ceil(activeJobs.length / rowsPerPage));
+  const completedPageCount = Math.max(1, Math.ceil(completedJobs.length / rowsPerPage));
+  const safeActivePage = Math.min(activePage, activePageCount);
+  const safeCompletedPage = Math.min(completedPage, completedPageCount);
+  const pagedActiveJobs = activeJobs.slice(
+    (safeActivePage - 1) * rowsPerPage,
+    safeActivePage * rowsPerPage
+  );
+  const pagedCompletedJobs = completedJobs.slice(
+    (safeCompletedPage - 1) * rowsPerPage,
+    safeCompletedPage * rowsPerPage
+  );
+
+  // Selection persists across pages. Completed applications cannot be bulk-edited.
+  const selectedActiveIds = selectedBulkIds.filter((id) =>
+    submittedJobs.some((job) => job.id === id && !isCompleted(job.stage))
+  );
+  const selectedActiveJobs = submittedJobs.filter((job) =>
+    selectedActiveIds.includes(job.id)
+  );
+  const selectedOnPage = pagedActiveJobs.filter((job) =>
+    selectedActiveIds.includes(job.id)
+  ).length;
+  const allOnPageSelected = pagedActiveJobs.length > 0 &&
+    selectedOnPage === pagedActiveJobs.length;
+  const filteredActiveSelected = activeJobs.length > 0 &&
+    activeJobs.every((job) => selectedActiveIds.includes(job.id));
+
+  function toggleBulkJob(id: number, checked: boolean) {
+    setSelectedBulkIds((previous) => checked
+      ? [...new Set([...previous, id])]
+      : previous.filter((item) => item !== id));
+  }
+
+  function toggleBulkPage(checked: boolean) {
+    const pageIds = new Set(pagedActiveJobs.map((job) => job.id));
+    setSelectedBulkIds((previous) => checked
+      ? [...new Set([...previous, ...pageIds])]
+      : previous.filter((id) => !pageIds.has(id)));
+  }
+
+  function toggleAllFiltered(checked: boolean) {
+    const filteredIds = new Set(activeJobs.map((job) => job.id));
+    setSelectedBulkIds((previous) => checked
+      ? [...new Set([...previous, ...filteredIds])]
+      : previous.filter((id) => !filteredIds.has(id)));
+  }
+
+  function prepareBulkUpdate() {
+    if (busy || bulkSaving || selectedActiveJobs.length === 0 || !bulkStage) return;
+    if (!validDate(bulkDate)) {
+      window.alert("Choose a valid effective date that is not in the future.");
+      return;
+    }
+    const backward = selectedActiveJobs.filter((job) =>
+      isBackwardChange(job.stage, bulkStage)
+    );
+    if (backward.length) {
+      window.alert(`${backward.length} selected application(s) would move backwards. ` +
+        "Use their individual stage controls to review those changes.");
+      return;
+    }
+    const historical = selectedActiveJobs.filter((job) => {
+      const latest = latestTimelineEvent(job);
+      return latest && bulkDate < latest.date;
+    });
+    if (historical.length) {
+      window.alert(`${historical.length} selected application(s) have a later timeline event. ` +
+        "Choose a newer date or edit those applications individually.");
+      return;
+    }
+    const alreadyAtStage = selectedActiveJobs.filter((job) => job.stage === bulkStage);
+    if (alreadyAtStage.length === selectedActiveJobs.length) {
+      window.alert("All selected applications are already at this stage.");
+      return;
+    }
+    setBulkConfirmOpen(true);
+  }
+
+  async function applyBulkUpdate() {
+    if (busy || bulkSaving || !bulkConfirmOpen) return;
+    const targets = selectedActiveJobs.filter((job) => job.stage !== bulkStage);
+    if (!targets.length) {
+      setBulkConfirmOpen(false);
+      return;
+    }
+    setBulkSaving(true);
+    setBusy(true);
+    setMessage("");
+    const successfulIds: number[] = [];
+    const failures: string[] = [];
+    try {
+      // Reuse the existing timeline-preserving stage endpoint for each job.
+      for (const job of targets) {
+        try {
+          await apiRequest<ApiJob>(`/api/progress/${job.id}/stage`, {
+            method: "PATCH",
+            body: JSON.stringify({ stage: bulkStage, date: bulkDate }),
+          });
+          successfulIds.push(job.id);
+        } catch (error) {
+          failures.push(`${job.company} — ${job.title}: ${errorMessage(error)}`);
+        }
+      }
+      try {
+        await refreshApplications();
+      } catch (error) {
+        failures.push(`Refresh failed: ${errorMessage(error)}`);
+      }
+      setSelectedBulkIds((previous) => previous.filter((id) => !successfulIds.includes(id)));
+      setBulkConfirmOpen(false);
+      setMessage(`${successfulIds.length} application(s) updated.` +
+        (failures.length ? ` ${failures.length} error(s); see details in the alert.` : ""));
+      if (failures.length) {
+        window.alert("Some updates could not be completed:\n\n" + failures.join("\n"));
+      }
+    } finally {
+      setBulkSaving(false);
+      setBusy(false);
+    }
+  }
+
+  function renderPagination(
+    total: number,
+    currentPage: number,
+    setPage: (page: number) => void,
+    label: string
+  ) {
+    const pageCount = Math.max(1, Math.ceil(total / rowsPerPage));
+    const start = total === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
+    const end = Math.min(total, currentPage * rowsPerPage);
+
+    return (
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 4px" }}>
+        <span className="trackly-muted" aria-live="polite">
+          {label}: {start}–{end} of {total}
+        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <label className="trackly-muted" htmlFor={`rows-${label.replace(/\s/g, "-")}`}>
+            Rows per page
+          </label>
+          <select
+            id={`rows-${label.replace(/\s/g, "-")}`}
+            aria-label="Rows per page"
+            value={rowsPerPage}
+            onChange={(event) => setRowsPerPage(Number(event.target.value))}
+          >
+            {[5, 8, 10, 20].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+          <button
+            type="button"
+            aria-label={`Previous ${label.toLowerCase()} page`}
+            disabled={currentPage <= 1}
+            onClick={() => setPage(Math.max(1, currentPage - 1))}
+            style={{
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              gap: 7, minHeight: 36, padding: "7px 13px", borderRadius: 10,
+              border: `1px solid ${currentPage <= 1 ? "#e5e7eb" : "#c7d2fe"}`,
+              background: currentPage <= 1 ? "#f8fafc" : "#eef2ff",
+              color: currentPage <= 1 ? "#94a3b8" : "#4338ca",
+              fontSize: 13, fontWeight: 600,
+              cursor: currentPage <= 1 ? "not-allowed" : "pointer",
+              transition: "background 150ms ease, border-color 150ms ease",
+            }}
+          >
+            <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>‹</span>
+            Previous
+          </button>
+          <span
+            aria-label={`${label} page ${currentPage} of ${pageCount}`}
+            style={{ minWidth: 58, textAlign: "center", fontSize: 13, fontWeight: 600, color: "#475569" }}
+          >
+            {currentPage} / {pageCount}
+          </span>
+          <button
+            type="button"
+            aria-label={`Next ${label.toLowerCase()} page`}
+            disabled={currentPage >= pageCount}
+            onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
+            style={{
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              gap: 7, minHeight: 36, padding: "7px 13px", borderRadius: 10,
+              border: `1px solid ${currentPage >= pageCount ? "#e5e7eb" : "#c7d2fe"}`,
+              background: currentPage >= pageCount ? "#f8fafc" : "#eef2ff",
+              color: currentPage >= pageCount ? "#94a3b8" : "#4338ca",
+              fontSize: 13, fontWeight: 600,
+              cursor: currentPage >= pageCount ? "not-allowed" : "pointer",
+              transition: "background 150ms ease, border-color 150ms ease",
+            }}
+          >
+            Next
+            <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>›</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Reuse the same table layout for both sections.
   function renderJobTable(
     displayedJobs: Job[],
-    emptyMessage: string
+    emptyMessage: string,
+    selectable = false
   ) {
     return (
       <div className="trackly-table-wrap">
         <table className="trackly-table">
           <thead>
             <tr>
+              {selectable && (
+                <th style={{ width: 42 }}>
+                  <input type="checkbox" aria-label="Select all applications on this page"
+                    checked={allOnPageSelected}
+                    ref={(element) => { if (element) element.indeterminate = selectedOnPage > 0 && !allOnPageSelected; }}
+                    disabled={busy || bulkSaving || displayedJobs.length === 0}
+                    onChange={(event) => toggleBulkPage(event.target.checked)} />
+                </th>
+              )}
               <th>Position / Company</th>
               <th>Location</th>
               <th>Category</th>
@@ -1119,6 +1343,14 @@ function ProgressPage() {
           <tbody>
             {displayedJobs.map((job) => (
               <tr key={job.id}>
+                {selectable && (
+                  <td>
+                    <input type="checkbox" aria-label={`Select ${job.title} at ${job.company}`}
+                      checked={selectedActiveIds.includes(job.id)}
+                      disabled={busy || bulkSaving}
+                      onChange={(event) => toggleBulkJob(job.id, event.target.checked)} />
+                  </td>
+                )}
                 <td>
                   <button
                     type="button"
@@ -1348,8 +1580,8 @@ function ProgressPage() {
               </div>
 
               {/* Active applications remain visible. */}
-              <div className="trackly-section-header">
-                <h2>
+              <div className="trackly-section-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "nowrap" }}>
+                <h2 style={{ margin: 0, minWidth: 0 }}> 
                   Active applications
                   <span className="trackly-count">
                     {activeJobs.length}{" "}
@@ -1358,12 +1590,66 @@ function ProgressPage() {
                       : "jobs"}
                   </span>
                 </h2>
+                <button type="button" disabled={busy || bulkSaving}
+                  onClick={() => {
+                    if (bulkMode) {
+                      setSelectedBulkIds([]);
+                      setBulkStage("");
+                      setBulkConfirmOpen(false);
+                    }
+                    setBulkMode(!bulkMode);
+                  }}
+                  style={{ marginLeft: "auto", flexShrink: 0, whiteSpace: "nowrap", border: "1px solid #c7d2fe", borderRadius: 8,
+                    background: bulkMode ? "#eef2ff" : "#fff", color: "#4338ca",
+                    padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                  {bulkMode ? "✕ Done editing" : "☑ Bulk update"}
+                </button>
               </div>
 
-              {renderJobTable(
-                activeJobs,
-                "No active applications match your filters."
+              {bulkMode && (
+                <div style={{ margin: "10px 0 14px", padding: "10px 12px", border: "1px solid #e0e7ff",
+                  borderRadius: 10, background: "#f8faff", display: "flex", flexWrap: "wrap",
+                  gap: 10, alignItems: "center" }}>
+                  <strong style={{ color: "#4338ca", fontSize: 12, whiteSpace: "nowrap" }}>
+                    {selectedActiveIds.length} selected
+                  </strong>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                  <input type="checkbox" checked={filteredActiveSelected}
+                    disabled={busy || bulkSaving || activeJobs.length === 0}
+                    onChange={(event) => toggleAllFiltered(event.target.checked)} />
+                  Select all {activeJobs.length} filtered active jobs
+                </label>
+                <select aria-label="Bulk target stage" value={bulkStage}
+                  disabled={busy || bulkSaving}
+                  onChange={(event) => setBulkStage(event.target.value)}>
+                  <option value="">Change stage to...</option>
+                  {DEFAULT_STAGES.filter((stage) => stage !== "Planned").map((stage) => (
+                    <option key={stage} value={stage}>{stage}</option>
+                  ))}
+                </select>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                  Effective date
+                  <input type="date" value={bulkDate} max={today()}
+                    disabled={busy || bulkSaving}
+                    onChange={(event) => setBulkDate(event.target.value)} />
+                </label>
+                <button type="button" className="trackly-primary"
+                  disabled={busy || bulkSaving || !bulkStage || selectedActiveIds.length === 0}
+                  onClick={prepareBulkUpdate}>Update selected</button>
+                  <button type="button" disabled={busy || bulkSaving}
+                    onClick={() => setSelectedBulkIds([])}
+                    style={{ border: "none", background: "transparent", color: "#64748b", cursor: "pointer", fontSize: 12 }}>
+                    Clear
+                  </button>
+                </div>
               )}
+
+              {renderJobTable(
+                pagedActiveJobs,
+                "No active applications match your filters.",
+                bulkMode
+              )}
+              {renderPagination(activeJobs.length, safeActivePage, setActivePage, "Active applications")}
 
               {/* Completed applications use Freya's
                   native details/summary pattern. */}
@@ -1411,9 +1697,10 @@ function ProgressPage() {
                 </p>
 
                 {renderJobTable(
-                  completedJobs,
+                  pagedCompletedJobs,
                   "No completed applications match your filters."
                 )}
+                {renderPagination(completedJobs.length, safeCompletedPage, setCompletedPage, "Completed applications")}
               </details>
             </div>
 
@@ -1436,7 +1723,7 @@ function ProgressPage() {
     </div>
 
     <a
-      href="/analytics"
+      href="/analytics?from=progress"
       className="trackly-primary"
       style={{ textDecoration: "none", display: "inline-block" }}
     >
@@ -1479,6 +1766,32 @@ function ProgressPage() {
           </>
         )}
       </main>
+
+      {bulkConfirmOpen && (
+        <div className="trackly-modal-overlay" role="presentation">
+          <div className="trackly-modal" role="dialog" aria-modal="true"
+            aria-labelledby="bulk-modal-title" aria-describedby="bulk-modal-description">
+            <h2 id="bulk-modal-title">Confirm bulk status update</h2>
+            <p id="bulk-modal-description">
+              Change {selectedActiveJobs.filter((job) => job.stage !== bulkStage).length} application(s)
+              to <strong>{bulkStage}</strong> effective <strong>{bulkDate}</strong>?
+            </p>
+            <p className="trackly-muted">
+              Each update adds a dated event to that application's timeline.
+              Applications already at the selected stage are skipped.
+              Successful updates remain saved even if another application fails.
+            </p>
+            <div className="trackly-modal-actions">
+              <button type="button" disabled={bulkSaving}
+                onClick={() => setBulkConfirmOpen(false)}>Cancel</button>
+              <button type="button" className="trackly-primary" disabled={bulkSaving}
+                onClick={() => void applyBulkUpdate()}>
+                {bulkSaving ? "Updating..." : "Confirm update"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Existing backward-stage correction dialog */}
       {pendingStageChange && (

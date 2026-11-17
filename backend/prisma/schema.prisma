@@ -21,15 +21,49 @@ model JobRecord {
   description    String?
   stage          String    @default("Planned")
 
-  userId         Int?
-  user           User? @relation(fields: [userId], references: [id])
+  // Authentication
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id])
+
+  // Application Progress
+  notes String @default("")
+
+  stageDefinitions StageDefinition[]
+  stageEvents      StageEvent[]
+
   @@index([userId])
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  createdAt    DateTime    @default(now())
   jobs         JobRecord[]
+}
+
+model StageDefinition {
+  id        Int        @id @default(autoincrement())
+  name      String
+  jobId     Int?
+  job       JobRecord? @relation(fields: [jobId], references: [id])
+  createdAt DateTime   @default(now())
+
+  // jobId = null: shared default stage
+  // jobId = a job ID: custom stage for that job
+
+  @@unique([jobId, name])
+  @@index([jobId])
+}
+
+model StageEvent {
+  id    Int       @id @default(autoincrement())
+  jobId Int
+  job   JobRecord @relation(fields: [jobId], references: [id])
+
+  stage     String
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@index([jobId, date])
 }

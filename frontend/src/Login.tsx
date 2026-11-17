@@ -31,7 +31,7 @@ function Login() {
       const data = await response.json();
 
       if (response.ok) {
-        navigate("/dashboard", { replace: true });
+        navigate("/jobs", { replace: true });
       } else {
         setMessage(data.error || "Invalid username or password.");
       }

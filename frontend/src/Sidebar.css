@@ -71,3 +71,333 @@
     outline: 2px solid #354D68;
     outline-offset: 2px;
 }
+
+
+/* Account menu */
+.trackly-app-sidebar {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    height: 100vh;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.trackly-app-sidebar > div:first-child {
+    display: flex;
+    flex-direction: column;
+}
+
+.trackly-account {
+    position: relative;
+    margin-top: auto;
+}
+
+.trackly-account-trigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #354D68;
+    text-align: left;
+}
+
+.trackly-account-trigger:hover {
+    background: #F4F6F8;
+}
+
+.trackly-account-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #354D68;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.trackly-account-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.trackly-account-arrow {
+    font-size: 16px;
+    color: #65758A;
+}
+
+.trackly-account-menu {
+    position: absolute;
+    bottom: 0;
+    left: calc(100% + 12px);
+    width: 230px;
+    min-width: 190px;
+    padding: 8px;
+    background: white;
+    border: 1px solid #C4CDD6;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+}
+
+.trackly-account-menu-title {
+    padding: 10px;
+    color: #354D68;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.trackly-account-menu button {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #65758A;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.trackly-account-menu button:hover {
+    background: #F4F6F8;
+}
+
+.trackly-account-divider {
+    height: 1px;
+    margin: 6px 0;
+    background: #E5E9ED;
+}
+
+.trackly-account-menu .trackly-logout-button {
+    color: #B42318;
+}
+
+.trackly-account-success {
+    margin: 6px 8px;
+    color: #237245;
+    font-size: 12px;
+    white-space: normal;
+}
+
+
+/* Centered account settings modal */
+.trackly-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20, 35, 55, 0.45);
+}
+
+.trackly-modal {
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 28px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+
+.trackly-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.trackly-modal-header h2 {
+    margin: 0;
+    color: #25364A;
+    font-size: 22px;
+}
+
+.trackly-modal-close {
+    border: none;
+    background: transparent;
+    color: #65758A;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+
+/* Account settings forms */
+.trackly-account-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+}
+
+.trackly-account-form label {
+    color: #354D68;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.trackly-account-form input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #C4CDD6;
+    border-radius: 6px;
+    background: #fff;
+    color: #25364A;
+    font-size: 14px;
+}
+
+.trackly-account-form input:focus {
+    outline: 2px solid #354D68;
+    outline-offset: 1px;
+}
+
+.trackly-account-error {
+    margin: 4px 0;
+    color: #B42318;
+    font-size: 12px;
+    white-space: normal;
+}
+
+.trackly-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.trackly-modal-actions button {
+    width: auto;
+    padding: 11px 16px;
+    border: 1px solid #C4CDD6;
+    border-radius: 6px;
+    background: white;
+    color: #354D68;
+    cursor: pointer;
+}
+
+.trackly-modal-actions button[type="submit"] {
+    background: #354D68;
+    color: white;
+}
+
+.trackly-modal-actions button[type="submit"]:hover {
+    background: #253C56;
+}
+
+.trackly-modal-actions button:disabled,
+.trackly-modal-close:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.trackly-password-field {
+    position: relative;
+}
+
+.trackly-password-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding-right: 42px;
+}
+
+.trackly-password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #666;
+}
+
+
+/* Profile Photo Modal */
+.trackly-photo-change,
+.trackly-photo-download,
+.trackly-photo-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.trackly-photo-change {
+    background: #344f77;
+    color: white;
+    border: 1px solid #344f77;
+}
+
+.trackly-photo-change:hover:not(:disabled) {
+    background: #263d60;
+    transform: translateY(-1px);
+}
+
+.trackly-photo-secondary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.trackly-photo-download {
+    background: #f8fafc;
+    color: #344f77;
+    border: 1px solid #dce3eb;
+}
+
+.trackly-photo-download:hover:not(:disabled) {
+    background: #edf2f8;
+}
+
+.trackly-photo-remove {
+    background: #fff;
+    color: #c44545;
+    border: 1px solid #f0d5d5;
+}
+
+.trackly-photo-remove:hover:not(:disabled) {
+    background: #fff1f1;
+}
+
+.trackly-photo-change:disabled,
+.trackly-photo-download:disabled,
+.trackly-photo-remove:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}

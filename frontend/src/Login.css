@@ -1,0 +1,148 @@
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #f5f7fb;
+}
+
+.login-card {
+  width: 360px;
+  padding: 40px;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+/* Trackly Logo */
+
+.login-card h1.trackly-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.trackly-mark {
+  position: relative;
+  width: 75px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.trackly-mark span {
+  position: absolute;
+  height: 10px;
+  border-radius: 10px;
+}
+
+.trackly-mark span:nth-child(1) {
+  top: 4px;
+  left: 14px;
+  width: 54px;
+  background: #354d68;
+}
+
+.trackly-mark span:nth-child(2) {
+  top: 23px;
+  left: 2px;
+  width: 58px;
+  background: #8fa3b8;
+}
+
+.trackly-mark span:nth-child(3) {
+  top: 42px;
+  left: 25px;
+  width: 33px;
+  background: #c4cdd6;
+}
+
+.login-card h1.trackly-logo .trackly-name {
+  display: inline-block;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #152b46;
+  line-height: 1.1;
+  transform: scaleY(1.2);
+  transform-origin: center;
+}
+
+/* Login and Register */
+
+.login-card h2 {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.login-field label {
+  display: block;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 700;
+  color: #354d68;
+  margin-bottom: 8px;
+}
+
+.login-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #b8c4d4;
+  border-radius: 6px;
+  font-size: 16px;
+  background-color: white;
+  color: #1f2937;
+}
+
+.login-field input:focus {
+  outline: 2px solid #354d68;
+  outline-offset: 1px;
+}
+
+.login-button {
+  width: 100%;
+  padding: 12px;
+  background-color: #354d68;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.login-button:hover {
+  background-color: #263b53;
+}
+
+.login-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-message {
+  margin-top: 15px;
+  text-align: center;
+}
+
+.login-register {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.trackly-logo-image {
+  display: block;
+  width: 260px;
+  height: auto;
+  margin: 0 auto 20px;
+}

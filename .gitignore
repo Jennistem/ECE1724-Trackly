@@ -148,5 +148,8 @@ vite.config.ts.timestamp-*
 # Turbo Repo
 .turbo
 
+# macOS
 .DS_Store
+
+# Prisma generated files
 backend/src/generated/

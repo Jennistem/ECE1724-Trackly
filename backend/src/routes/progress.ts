@@ -5,6 +5,15 @@ import { classifyJobTitle, getCareerTaxonomy, normalizeJobTitle, UNCLASSIFIED } 
 
 const router = Router();
 
+router.use((req, res, next) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Please log in first." });
+    return;
+  }
+
+  next();
+});
+
 const DEFAULT_STAGES = [
   "Planned",
   "Applied",
@@ -207,10 +216,15 @@ function evidenceLevel(count: number): string {
 // GET /api/progress
 // ========================================
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: submittedApplicationFilter,
+      where: {
+        AND: [
+          submittedApplicationFilter,
+          { userId: req.session.userId },
+        ],
+      },
       include: jobDetailsInclude,
       orderBy: { id: "asc" },
     });
@@ -228,10 +242,15 @@ router.get("/", async (_req, res) => {
 // GET /api/progress/analytics
 // ========================================
 
-router.get("/analytics", async (_req, res) => {
+router.get("/analytics", async (req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: submittedApplicationFilter,
+      where: {
+        AND: [
+          submittedApplicationFilter,
+          { userId: req.session.userId },
+        ],
+      },
       include: {
         stageEvents: true,
       },

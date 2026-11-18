@@ -1,6 +1,6 @@
-
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import JobAttachments from "./JobAttachments";
 
 export type StageEvent = {
   id: number;
@@ -540,15 +540,7 @@ function JobDetails({
             </button>
           </section>
 
-          <section className="trackly-card trackly-pad">
-            <h2>Application attachments</h2>
-
-            <p className="trackly-muted">
-              Attachments will be connected to
-              Monica's storage module during
-              integration.
-            </p>
-          </section>
+          <JobAttachments jobId={job.id} />
         </div>
       </div>
     </>

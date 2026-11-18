@@ -21,19 +21,37 @@ model JobRecord {
   description    String?
   stage          String    @default("Planned")
 
-  // Application Progress: editable notes
+  // Authentication
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id])
+
+  // Application Progress
   notes String @default("")
 
-  // Recruitment stages and application history
   stageDefinitions StageDefinition[]
   stageEvents      StageEvent[]
+  attachments      Attachment[]
+
+  @@index([userId])
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  jobs         JobRecord[]
+
+  // Profile picture
+  avatarData Bytes?  @db.ByteA
+  avatarMime String?
 }
 
 model StageDefinition {
   id        Int        @id @default(autoincrement())
   name      String
   jobId     Int?
-  job       JobRecord? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job       JobRecord? @relation(fields: [jobId], references: [id])
   createdAt DateTime   @default(now())
 
   // jobId = null: shared default stage
@@ -46,11 +64,26 @@ model StageDefinition {
 model StageEvent {
   id    Int       @id @default(autoincrement())
   jobId Int
-  job   JobRecord @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job   JobRecord @relation(fields: [jobId], references: [id])
 
   stage     String
   date      DateTime @db.Date
   createdAt DateTime @default(now())
 
   @@index([jobId, date])
+}
+
+model Attachment {
+  id        Int       @id @default(autoincrement())
+  jobId     Int
+  job       JobRecord @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  filename  String
+  mimeType  String
+  size      Int
+  data      Bytes     @db.ByteA
+
+  createdAt DateTime  @default(now())
+
+  @@index([jobId])
 }

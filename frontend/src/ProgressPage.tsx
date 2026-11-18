@@ -1090,7 +1090,11 @@ function ProgressPage() {
       return (
         matchesSearch &&
         (!locationFilter || job.location === locationFilter) &&
-        (!stageFilter || job.stage === stageFilter)
+        (!stageFilter ||
+          (stageFilter === "Interview"
+            ? isInterview(job.stage) &&
+              job.stage.trim().toLowerCase() !== "interview invitation"
+            : job.stage === stageFilter))
       );
     })
     .sort((a, b) => {

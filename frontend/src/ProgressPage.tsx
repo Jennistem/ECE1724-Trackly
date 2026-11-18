@@ -972,7 +972,7 @@ function ProgressPage() {
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            flexWrap: "wrap",
+            flexWrap: "nowrap",
           }}
         >
           <span

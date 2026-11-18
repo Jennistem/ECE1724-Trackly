@@ -878,6 +878,7 @@ function ManageJobCategories({
 }) {
   const [drafts, setDrafts] = useState<Record<number, string | null>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [resettingAll, setResettingAll] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -899,7 +900,7 @@ function ManageJobCategories({
   const visible = showAll ? filtered : filtered.slice(0, 10);
 
   async function save(job: JobCategory, role: string | null) {
-    if (busyId !== null) return;
+    if (busyId !== null || resettingAll) return;
     setBusyId(job.id);
     setMessage("");
     setError("");
@@ -925,9 +926,49 @@ function ManageJobCategories({
     }
   }
 
+  const overrideCount = analytics.jobCategories.filter((job) => job.savedCategory !== null).length;
+
+  async function resetAllToAuto() {
+    if (busyId !== null || resettingAll) return;
+    const confirmed = window.confirm(
+      `Reset all saved categories to automatic detection?\n\n` +
+      `${overrideCount} submitted application(s) currently have saved category overrides. ` +
+      `This action will also reset overrides on Planned jobs, if any.\n\n` +
+      `Your manually selected categories will be cleared. Other job details will not change.`
+    );
+    if (!confirmed) return;
+    setResettingAll(true);
+    setMessage("");
+    setError("");
+    try {
+      const response = await fetch("/api/progress/categories/reset-auto", { method: "PATCH" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || "Unable to reset categories.");
+      }
+      const result = await response.json() as { updatedCount: number };
+      setDrafts({});
+      const refreshed = await fetch("/api/progress/analytics");
+      if (!refreshed.ok) throw new Error("Categories reset, but analytics could not refresh. Reload the page.");
+      onUpdated(await refreshed.json() as Analytics);
+      setMessage(`${result.updatedCount} saved category override(s) reset to automatic detection.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to reset categories.");
+    } finally {
+      setResettingAll(false);
+    }
+  }
+
   return (
     <div style={{ marginTop: 18, padding: 20, background: "#f8f9fd", border: "1px solid #e5e7f0", borderRadius: 14 }}>
-      <h3 style={{ margin: 0, fontSize: 16, color: "#25324b" }}>Manage job classifications</h3>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <h3 style={{ margin: 0, fontSize: 16, color: "#25324b" }}>Manage job classifications</h3>
+        <button type="button" style={buttonStyle}
+          disabled={busyId !== null || resettingAll}
+          onClick={() => void resetAllToAuto()}>
+          {resettingAll ? "Resetting..." : "↻ Reset All to Auto"}
+        </button>
+      </div>
       <p className="trackly-muted" style={{ fontSize: 12, marginTop: 6 }}>
         Each application is listed separately, including its company. Changes affect only the selected application.
       </p>
@@ -943,7 +984,7 @@ function ManageJobCategories({
           const resetting = hasDraft(job.id) && draft === null;
           const selected = resetting ? job.autoRole : (draft ?? job.role);
           const changed = resetting ? job.savedCategory !== null : selected !== job.role || job.savedCategory === null && hasDraft(job.id);
-          const busy = busyId !== null;
+          const busy = busyId !== null || resettingAll;
           return (
             <div key={job.id} style={{ padding: "15px 16px", border: "1px solid #e8eaf2", background: "#fff", borderRadius: 11 }}>
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>

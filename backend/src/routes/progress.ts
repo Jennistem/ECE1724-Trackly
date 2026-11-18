@@ -5,21 +5,14 @@ import { classifyJobTitle, getCareerTaxonomy, normalizeJobTitle, UNCLASSIFIED } 
 
 const router = Router();
 
-router.use((req, res, next) => {
-  if (!req.session.userId) {
-    res.status(401).json({ error: "Please log in first." });
-    return;
-  }
-
-  next();
-});
-
 const DEFAULT_STAGES = [
   "Planned",
   "Applied",
   "Online Assessment",
-  "Interview Invitation",
   "Interview",
+  "First Interview",
+  "Second Interview",
+  "HR Interview",
   "Offer",
   "Rejected",
 ];
@@ -216,15 +209,10 @@ function evidenceLevel(count: number): string {
 // GET /api/progress
 // ========================================
 
-router.get("/", async (req, res) => {
+router.get("/", async (_req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: {
-        AND: [
-          submittedApplicationFilter,
-          { userId: req.session.userId },
-        ],
-      },
+      where: submittedApplicationFilter,
       include: jobDetailsInclude,
       orderBy: { id: "asc" },
     });
@@ -242,15 +230,10 @@ router.get("/", async (req, res) => {
 // GET /api/progress/analytics
 // ========================================
 
-router.get("/analytics", async (req, res) => {
+router.get("/analytics", async (_req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: {
-        AND: [
-          submittedApplicationFilter,
-          { userId: req.session.userId },
-        ],
-      },
+      where: submittedApplicationFilter,
       include: {
         stageEvents: true,
       },
@@ -517,6 +500,20 @@ router.get("/analytics", async (req, res) => {
 // Body: { title: string, role: string | null }
 // null resets matching jobs to automatic classification.
 // ========================================
+// Reset saved category overrides for the authenticated user's jobs only.
+router.patch("/categories/reset-auto", async (req, res) => {
+  try {
+    const result = await prisma.jobRecord.updateMany({
+      where: { userId: req.session.userId!, category: { not: null } },
+      data: { category: null },
+    });
+    res.json({ updatedCount: result.count });
+  } catch (error) {
+    console.error("Reset all categories failed:", error);
+    res.status(500).json({ error: "Failed to reset categories." });
+  }
+});
+
 router.patch("/category-by-title", async (req, res) => {
   const { title, role } = req.body ?? {};
   if (typeof title !== "string" || !normalizeJobTitle(title)) {
@@ -530,14 +527,14 @@ router.patch("/category-by-title", async (req, res) => {
   }
   try {
     const normalizedTitle = normalizeJobTitle(title);
-    const candidates = await prisma.jobRecord.findMany({ select: { id: true, title: true } });
+    const candidates = await prisma.jobRecord.findMany({ where: { userId: req.session.userId! }, select: { id: true, title: true } });
     const ids = candidates.filter((job) => normalizeJobTitle(job.title) === normalizedTitle).map((job) => job.id);
     if (ids.length === 0) {
       res.status(404).json({ error: "No matching job titles found." });
       return;
     }
     const result = await prisma.jobRecord.updateMany({
-      where: { id: { in: ids } },
+      where: { userId: req.session.userId!, id: { in: ids } },
       data: { category: requestedRole === null ? null : canonicalRole(requestedRole) },
     });
     res.json({ updatedCount: result.count, normalizedTitle, role: requestedRole });
@@ -565,13 +562,13 @@ router.patch("/:id/category", async (req, res) => {
     return;
   }
   try {
-    const existing = await prisma.jobRecord.findUnique({ where: { id } });
+    const existing = await prisma.jobRecord.findFirst({ where: { id, userId: req.session.userId! } });
     if (!existing) {
       res.status(404).json({ error: "Job not found." });
       return;
     }
     const updated = await prisma.jobRecord.update({
-      where: { id }, data: { category: category === null ? null : canonicalRole(category) },
+      where: { id, userId: req.session.userId! }, data: { category: category === null ? null : canonicalRole(category) },
     });
     const classification = resolveCategory(updated);
     res.json({
@@ -744,19 +741,9 @@ router.patch("/:id/stage", async (req, res) => {
           },
         });
 
-      // Allow legacy stages already recorded for this application,
-      // without offering them as defaults for new applications.
-      const previouslyUsedStage =
-        job.stage === stageName ||
-        (await tx.stageEvent.findFirst({
-          where: { jobId: id, stage: stageName },
-          select: { id: true },
-        })) !== null;
-
       if (
         !DEFAULT_STAGES.includes(stageName) &&
-        !customStage &&
-        !previouslyUsedStage
+        !customStage
       ) {
         return {
           error: "Stage is not defined for this job.",

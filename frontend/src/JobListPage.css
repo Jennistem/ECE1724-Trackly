@@ -433,3 +433,72 @@ body:has(.trackly-shell) {
     color: #65758A;
     font-size: 12px;
 }
+
+.job-list-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.job-list-csv-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.job-list-template {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border: 1px solid #d7dce2;
+    border-radius: 6px;
+    background: #fff;
+    color: #354D68;
+    font: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.job-list-template:hover {
+    background: #f0f3f7;
+}
+
+.job-list-template:focus-visible {
+    outline: 2px solid #354D68;
+    outline-offset: 2px;
+}
+
+.job-list-header-actions button {
+    white-space: nowrap;
+}
+
+.job-list-import-feedback {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    border: 1px solid #C4CDD6;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.job-list-import-feedback p {
+    margin: 0;
+}
+
+.job-list-import-feedback details {
+    margin-top: 8px;
+    color: #65758A;
+}
+
+.job-list-import-feedback ul {
+    max-height: 180px;
+    overflow-y: auto;
+    padding-left: 20px;
+}
+
+.job-list-import-feedback .job-list-error {
+    margin-top: 8px;
+}

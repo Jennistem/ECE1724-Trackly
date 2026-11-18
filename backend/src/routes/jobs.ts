@@ -1,9 +1,51 @@
-import { Router } from "express";
+import { Router, text } from "express";
+import { CsvError } from "csv-parse";
 import { prisma } from "../lib/prisma";
 import { Prisma } from "../generated/prisma/client";
 import { parseJobInput } from "../lib/jobInput";
+import { CsvImportError } from "../lib/jobCsv";
+import { importJobCsv } from "../lib/jobImports";
 
 const router = Router();
+
+router.post("/import", text({ type: "text/csv", limit: "1mb" }), async (req, res) => {
+    if (!req.is("text/csv")) {
+        res.status(415).json({
+            error: "Send the CSV file with Content-Type: text/csv.",
+        });
+        return;
+    }
+
+    if (typeof req.body !== "string" || req.body.trim() === "") {
+        res.status(400).json({ error: "The CSV file is empty." });
+        return;
+    }
+
+    try {
+        const result = await importJobCsv(req.body);
+        res.json(result);
+    } catch (error) {
+        if (error instanceof CsvImportError || error instanceof CsvError) {
+            res.status(400).json({ error: error.message });
+            return;
+        }
+
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2034"
+        ) {
+            res.status(409).json({
+                error: "Another import changed the data. Please retry this import.",
+            });
+            return;
+        }
+
+        console.error("CSV import failed:", error);
+        res.status(500).json({
+            error: "Could not import jobs. Please try again.",
+        });
+    }
+});
 
 router.get("/", async (_req, res) => {
     const jobs = await prisma.jobRecord.findMany({

@@ -48,6 +48,8 @@ type JobCategory = {
   field: string;
   role: string;
   normalizedTitle: string;
+  autoField: string;
+  autoRole: string;
 };
 
 type Analytics = {
@@ -866,12 +868,16 @@ function CompactRolePicker({
 function ManageJobCategories({
   analytics,
   onUpdated,
+  unclassifiedOnly = false,
+  onShowAllCategories,
 }: {
   analytics: Analytics;
   onUpdated: (data: Analytics) => void;
+  unclassifiedOnly?: boolean;
+  onShowAllCategories: () => void;
 }) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [busyTitle, setBusyTitle] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, string | null>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -884,37 +890,38 @@ function ManageJobCategories({
     ),
   ];
 
-  const filtered = analytics.groupedTitles.filter((group) =>
-    `${group.exampleTitle} ${group.field} ${group.role} ${group.normalizedTitle}`
+  const hasDraft = (id: number) => Object.prototype.hasOwnProperty.call(drafts, id);
+  const filtered = analytics.jobCategories.filter((job) =>
+    (!unclassifiedOnly || /^(unclassified|uncategorized)$/i.test(job.role.trim()) || hasDraft(job.id)) &&
+    `${job.title} ${job.company} ${job.field} ${job.role}`
       .toLowerCase().includes(search.toLowerCase().trim())
   );
-  const visible = showAll ? filtered : filtered.slice(0, 6);
+  const visible = showAll ? filtered : filtered.slice(0, 10);
 
-  async function save(group: Analytics["groupedTitles"][number], role: string | null) {
-    if (busyTitle !== null) return;
-    setBusyTitle(group.normalizedTitle);
+  async function save(job: JobCategory, role: string | null) {
+    if (busyId !== null) return;
+    setBusyId(job.id);
     setMessage("");
     setError("");
     try {
-      const response = await fetch("/api/progress/category-by-title", {
+      const response = await fetch(`/api/progress/${job.id}/category`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: group.exampleTitle, role }),
+        body: JSON.stringify({ category: role }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Unable to update matching titles.");
+        throw new Error(body.error || "Unable to update application classification.");
       }
-      const result: { updatedCount: number } = await response.json();
       const refreshed = await fetch("/api/progress/analytics");
       if (!refreshed.ok) throw new Error("Saved, but analytics could not refresh.");
       onUpdated(await refreshed.json() as Analytics);
-      setDrafts((previous) => { const next = { ...previous }; delete next[group.normalizedTitle]; return next; });
-      setMessage(`${result.updatedCount} application(s) updated for “${group.exampleTitle}”.`);
+      setDrafts((previous) => { const next = { ...previous }; delete next[job.id]; return next; });
+      setMessage(`Updated “${job.title}” at ${job.company}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save classification.");
     } finally {
-      setBusyTitle(null);
+      setBusyId(null);
     }
   }
 
@@ -922,53 +929,55 @@ function ManageJobCategories({
     <div style={{ marginTop: 18, padding: 20, background: "#f8f9fd", border: "1px solid #e5e7f0", borderRadius: 14 }}>
       <h3 style={{ margin: 0, fontSize: 16, color: "#25324b" }}>Manage job classifications</h3>
       <p className="trackly-muted" style={{ fontSize: 12, marginTop: 6 }}>
-        Matching job titles are grouped together. One correction updates every matching application, including planned jobs.
+        Each application is listed separately, including its company. Changes affect only the selected application.
       </p>
+      {unclassifiedOnly && <p style={{ fontSize: 12, color: "#b42318", marginTop: 10 }}>Showing only unclassified applications. <button type="button" style={buttonStyle} onClick={onShowAllCategories}>Show all categories</button></p>}
       <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setShowAll(false); }}
-        placeholder="Search job titles or categories..." aria-label="Search job titles"
+        placeholder="Search job titles, companies, or categories..." aria-label="Search applications"
         style={{ width: "100%", maxWidth: 460, padding: "11px 14px", borderRadius: 10, border: "1px solid #dfe3ed", boxSizing: "border-box", marginTop: 8 }} />
       {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
       {message && <p role="status" style={{ color: "#23805e", fontSize: 13 }}>{message}</p>}
       <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-        {visible.map((group) => {
-          const selected = drafts[group.normalizedTitle] ?? group.role;
-          const changed = selected !== group.role;
-          const busy = busyTitle !== null;
+        {visible.map((job) => {
+          const draft = drafts[job.id];
+          const resetting = hasDraft(job.id) && draft === null;
+          const selected = resetting ? job.autoRole : (draft ?? job.role);
+          const changed = resetting ? job.savedCategory !== null : selected !== job.role || job.savedCategory === null && hasDraft(job.id);
+          const busy = busyId !== null;
           return (
-            <div key={group.normalizedTitle} style={{ padding: "15px 16px", border: "1px solid #e8eaf2", background: "#fff", borderRadius: 11 }}>
+            <div key={job.id} style={{ padding: "15px 16px", border: "1px solid #e8eaf2", background: "#fff", borderRadius: 11 }}>
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                 <div>
-                  <strong style={{ fontSize: 14, color: "#25324b" }}>{group.exampleTitle}</strong>
-                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
-                    {group.count} application{group.count !== 1 ? "s" : ""} · {group.field} / {group.role}
-                  </div>
+                  <strong style={{ fontSize: 14, color: "#25324b" }}>{job.title}</strong>
+                  <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>{job.company} · Application #{job.id}</div>
+                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>{job.field} / {job.role}</div>
                 </div>
-                {group.hasManualOverrides && <span style={{ fontSize: 11, color: "#6755c5" }}>Manual override</span>}
+                {job.source === "manual" && <span style={{ fontSize: 11, color: "#6755c5" }}>Manual override</span>}
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
                 <CompactRolePicker value={selected} options={options} disabled={busy}
-                  onChange={(role) => setDrafts((previous) => ({ ...previous, [group.normalizedTitle]: role }))} />
+                  onChange={(role) => setDrafts((previous) => ({ ...previous, [job.id]: role }))} />
                 <button type="button" style={{ ...primaryButtonStyle, opacity: !changed || busy ? .5 : 1 }}
-                  disabled={!changed || busy} onClick={() => void save(group, selected)}>
-                  {busyTitle === group.normalizedTitle ? "Saving..." : "Save"}
+                  disabled={!changed || busy} onClick={() => void save(job, resetting ? null : selected)}>
+                  {busyId === job.id ? "Saving..." : "Save"}
                 </button>
-                <button type="button" style={buttonStyle} disabled={busy || !group.hasManualOverrides}
-                  onClick={() => void save(group, null)}>Reset to Auto</button>
+                <button type="button" style={buttonStyle} disabled={busy || job.savedCategory === null}
+                  onClick={() => setDrafts((previous) => ({ ...previous, [job.id]: null }))}>Reset to Auto</button>
               </div>
-              {changed && <p style={{ fontSize: 12, color: "#7565d9", marginBottom: 0 }}>Unsaved change — click Save to apply.</p>}
+              {resetting && <p style={{ fontSize: 12, color: "#475569", marginBottom: 0 }} role="status">Automatic preview: <strong>{job.autoField} → {job.autoRole}</strong>. This is the category that will apply if you save. No changes have been saved.</p>}
+              {changed && <p style={{ fontSize: 12, color: "#7565d9", marginBottom: 0 }}>{resetting ? "Pending reset — review the automatic preview above, then Save or Cancel." : "Unsaved change — click Save to apply."} <button type="button" style={buttonStyle} onClick={() => setDrafts((previous) => { const next = { ...previous }; delete next[job.id]; return next; })}>Cancel</button></p>}
             </div>
           );
         })}
       </div>
-      {filtered.length === 0 && <p className="trackly-muted">No matching job titles.</p>}
-      {filtered.length > 6 && (
+      {filtered.length === 0 && <p className="trackly-muted">No matching applications.</p>}
+      {filtered.length > 10 && (
         <button type="button" style={{ ...buttonStyle, marginTop: 16 }} onClick={() => setShowAll((value) => !value)}>
-          {showAll ? "Show fewer" : `Show all ${filtered.length} title groups`}
+          {showAll ? "Show fewer" : `Show all ${filtered.length} applications`}
         </button>
       )}
       <p className="trackly-muted" style={{ fontSize: 12, marginTop: 16, lineHeight: 1.6 }}>
-        Manual corrections take precedence over automatic detection. Reset to Auto removes the saved override.
-        These corrections apply to existing matching titles; newly added jobs are classified automatically.
+        Manual corrections take precedence over automatic detection. Reset to Auto removes the saved override only after you click Save.
       </p>
     </div>
   );
@@ -992,6 +1001,8 @@ function AnalyticsPage() {
     useState(false);
   const [categoryLevel, setCategoryLevel] = useState<"field" | "role" | null>(null);
   const [showCategoryAnalysis, setShowCategoryAnalysis] = useState(true);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [unclassifiedOnly, setUnclassifiedOnly] = useState(false);
 
   const [loading, setLoading] =
     useState(true);
@@ -1059,6 +1070,53 @@ function AnalyticsPage() {
         .reduce((sum, category) => sum + category.applicationCount, 0)
     : 0;
 
+  // Data-quality issues are derived from existing API fields; no fabricated counts.
+  const historyNotes = insightNotes.filter((note) =>
+    /(?:missing|incomplete|skipp?ed|non.monotonic|out.of.order).{0,90}(?:stage|histor|milestone)|(?:stage|histor|milestone).{0,90}(?:missing|incomplete|skipp?ed|non.monotonic|out.of.order)/i.test(note)
+  );
+  // Pending means no recorded terminal outcome, not necessarily awaiting an employer reply.
+  // Only flag a large backlog once the overall sample is reasonably substantial.
+  const unresolvedCount = analytics
+    ? Math.max(0, analytics.totalSubmitted - analytics.offers - analytics.rejected)
+    : 0;
+  const unresolvedShare = analytics && analytics.totalSubmitted > 0
+    ? unresolvedCount / analytics.totalSubmitted
+    : 0;
+  const highPendingShare = Boolean(
+    analytics && analytics.totalSubmitted >= 20 && unresolvedShare >= 0.6
+  );
+  // Keep methodology notes, but avoid repeating the offer-history observation.
+  const methodologyNotes = insightNotes.filter((note) =>
+    !/offers? recorded without an interview milestone/i.test(note)
+  );
+  const qualityIssues = [
+    ...(historyNotes.length ? [{
+      key: "history", title: "Review incomplete stage histories",
+      description: historyNotes.join(" "), action: "Review in Application Progress",
+    }] : []),
+    ...(unclassifiedCount > 0 ? [{
+      key: "classification", title: `${unclassifiedCount} unclassified application${unclassifiedCount === 1 ? "" : "s"}`,
+      description: "Assign career fields and roles to include these applications in category comparisons.",
+      action: "Classify applications",
+    }] : []),
+    ...(highPendingShare ? [{
+      key: "pending", title: `${Math.round(unresolvedShare * 100)}% of applications have no recorded final outcome`,
+      description: `${unresolvedCount} of ${analytics!.totalSubmitted} applications are not marked Offer or Rejected. This can make category outcome comparisons premature. Some may be ghosted rather than genuinely awaiting a response; no rejection is inferred.`,
+      action: "Review application progress",
+    }] : []),
+  ];
+
+  function openQualityAction(key: string) {
+    if (key === "classification") {
+      setShowCategoryAnalysis(true);
+      setManageCategoriesOpen(true);
+      setUnclassifiedOnly(true);
+      window.setTimeout(() => document.getElementById("trackly-category-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } else {
+      window.location.assign(key === "history" || key === "pending" ? "/progress" : "/");
+    }
+  }
+
   return (
     <div className="trackly-shell">
       <Sidebar currentPage="analytics" />
@@ -1111,6 +1169,28 @@ function AnalyticsPage() {
 
         {!loading && !error && analytics && (
           <>
+            {qualityIssues.length > 0 && (
+              <section className="trackly-analytics" style={{ border: "1px solid #fecaca", borderLeft: "4px solid #dc2626", background: "#fffafa" }}>
+                <button type="button" aria-expanded={qualityOpen} aria-controls="trackly-quality-details"
+                  onClick={() => setQualityOpen((open) => !open)}
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", background: "transparent", border: 0, cursor: "pointer", padding: "4px 0" }}>
+                  <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: "#fee2e2", color: "#b91c1c", fontWeight: 800, flexShrink: 0 }}>!</span>
+                  <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#991b1b" }}>Data quality issues &amp; recommended actions <span style={{ fontSize: 12, fontWeight: 600, color: "#b91c1c" }}>({qualityIssues.length})</span></span>
+                  <span style={{ color: "#991b1b", fontSize: 13, whiteSpace: "nowrap" }}>{qualityOpen ? "Hide details ▲" : "Review issues ▼"}</span>
+                </button>
+                {qualityOpen && (
+                  <div id="trackly-quality-details" style={{ marginTop: 16, display: "grid", gap: 12 }}>
+                    {qualityIssues.map((issue) => (
+                      <div key={issue.key} style={{ background: "#fff", border: "1px solid #fee2e2", borderRadius: 10, padding: "14px 16px" }}>
+                        <strong style={{ color: "#7f1d1d", fontSize: 14 }}>{issue.title}</strong>
+                        <p style={{ margin: "6px 0 10px", fontSize: 13, lineHeight: 1.6, color: "#475569" }}>{issue.description}</p>
+                        <button type="button" onClick={() => openQualityAction(issue.key)} style={{ ...buttonStyle, color: "#6755c5", borderColor: "#ddd6fe", padding: "7px 11px" }}>{issue.action} →</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
             <section className="trackly-analytics">
               <h2>
                 Application status distribution
@@ -1161,9 +1241,10 @@ function AnalyticsPage() {
                   type="button"
                   aria-expanded={manageCategoriesOpen}
                   aria-controls="trackly-category-editor"
-                  onClick={() =>
-                    setManageCategoriesOpen((open) => !open)
-                  }
+                  onClick={() => {
+                    setUnclassifiedOnly(false);
+                    setManageCategoriesOpen((open) => !open);
+                  }}
                   style={{
                     ...buttonStyle,
                     display: "inline-flex",
@@ -1193,6 +1274,8 @@ function AnalyticsPage() {
                   <ManageJobCategories
                     analytics={analytics}
                     onUpdated={setAnalytics}
+                    unclassifiedOnly={unclassifiedOnly}
+                    onShowAllCategories={() => setUnclassifiedOnly(false)}
                   />
                 </div>
               )}
@@ -1352,10 +1435,10 @@ function AnalyticsPage() {
                   <p><strong>Observed rates.</strong> For each job category and milestone, divide the number of applications with that milestone by all submitted applications in the category. Pending applications remain in the denominator, so these are recorded-to-date rates rather than final outcomes.</p>
                   <p><strong>Bayesian-adjusted rates.</strong> The adjusted rate is (category milestone count + {analytics.methodology.priorStrength} × overall smoothed rate) / (category applications + {analytics.methodology.priorStrength}). The overall smoothed rate is (all recorded milestone counts + 1) / (all submitted applications + 2). The strength of {analytics.methodology.priorStrength} is a heuristic, not fitted from historical data.</p>
                   <p><strong>How to interpret comparisons.</strong> Adjusted rates stabilize small groups toward the overall baseline; they are not confidence intervals, forecasts, or proof of differences between roles. Categories are assigned from job titles unless a saved manual override exists. Unclassified applications are excluded only from category comparisons, not overall totals.</p>
-                  {insightNotes.length > 0 && (
+                  {methodologyNotes.length > 0 && (
                     <div style={{ marginTop: 16 }}>
                       <strong style={{ color: "#475569" }}>Data quality and interpretation notes</strong>
-                      {insightNotes.map((note, index) => (
+                      {methodologyNotes.map((note, index) => (
                         <p key={index} style={{ marginTop: 8 }}>{note}</p>
                       ))}
                     </div>

@@ -92,10 +92,8 @@ const DEFAULT_STAGES = [
   "Planned",
   "Applied",
   "Online Assessment",
+  "Interview Invitation",
   "Interview",
-  "First Interview",
-  "Second Interview",
-  "HR Interview",
   "Offer",
   "Rejected",
 ];
@@ -203,6 +201,7 @@ function isBackwardChange(
     "Planned",
     "Applied",
     "Online Assessment",
+    "Interview Invitation",
     "Interview",
     "First Interview",
     "Second Interview",
@@ -1065,15 +1064,22 @@ function ProgressPage() {
   ).length;
 
 
+  // Only active applications determine available location filters.
   const locations = [
     ...new Set(
-      submittedJobs.map((job) => job.location)
+      submittedJobs
+        .filter((job) => !isCompleted(job.stage))
+        .map((job) => job.location)
+        .filter((location) => location.trim() !== "")
     ),
   ].sort();
 
+  // Stage filter intentionally shows default stages only.
   const stages = DEFAULT_STAGES;
 
-  const filteredJobs = submittedJobs
+  // Filters and sorting apply to active applications only.
+  const activeJobs = submittedJobs
+    .filter((job) => !isCompleted(job.stage))
     .filter((job) => {
       const matchesSearch = (
         job.company + " " + job.title
@@ -1083,10 +1089,8 @@ function ProgressPage() {
 
       return (
         matchesSearch &&
-        (!locationFilter ||
-          job.location === locationFilter) &&
-        (!stageFilter ||
-          job.stage === stageFilter)
+        (!locationFilter || job.location === locationFilter) &&
+        (!stageFilter || job.stage === stageFilter)
       );
     })
     .sort((a, b) => {
@@ -1103,13 +1107,8 @@ function ProgressPage() {
       return a.id - b.id;
     });
 
-  // NEW: Separate active and completed applications.
-  // Both sections respect the same search and filters.
-  const activeJobs = filteredJobs.filter(
-    (job) => !isCompleted(job.stage)
-  );
-
-  const completedJobs = filteredJobs.filter(
+  // The completed archive remains independent of active filters.
+  const completedJobs = submittedJobs.filter(
     (job) => isCompleted(job.stage)
   );
 
@@ -1735,7 +1734,7 @@ function ProgressPage() {
     {[
       ["OA invitation rate", analytics?.oaInvitationRate, analytics?.reachedOA],
       [
-        "Interview invitation rate",
+        "Interview Rate",
         analytics?.interviewInvitationRate,
         analytics?.reachedInterview,
       ],
@@ -1759,8 +1758,9 @@ function ProgressPage() {
 
             <p className="trackly-hint">
               Summary statistics include all submitted
-              applications. Filters affect both the
-              Active and Completed tables. Application
+              applications. Search, filters, and sorting
+              apply only to active applications. Completed
+              applications remain accessible below. Application
               data is stored in PostgreSQL.
             </p>
           </>

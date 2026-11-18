@@ -9,10 +9,8 @@ const DEFAULT_STAGES = [
   "Planned",
   "Applied",
   "Online Assessment",
+  "Interview Invitation",
   "Interview",
-  "First Interview",
-  "Second Interview",
-  "HR Interview",
   "Offer",
   "Rejected",
 ];
@@ -281,6 +279,9 @@ router.get("/analytics", async (_req, res) => {
         savedCategory: job.category,
         source: classification.source === "rule" ? "inferred" : classification.source === "unclassified" ? "uncategorized" : "manual",
         field: classification.field, role: classification.role,
+        // Preview the rule-based result even when a manual override is saved.
+        autoField: classifyJobTitle(job.title).field,
+        autoRole: classifyJobTitle(job.title).role,
         confidence: classification.confidence,
         normalizedTitle: classification.normalizedTitle,
       }))
@@ -724,9 +725,19 @@ router.patch("/:id/stage", async (req, res) => {
           },
         });
 
+      // Allow legacy stages already recorded for this application,
+      // without offering them as defaults for new applications.
+      const previouslyUsedStage =
+        job.stage === stageName ||
+        (await tx.stageEvent.findFirst({
+          where: { jobId: id, stage: stageName },
+          select: { id: true },
+        })) !== null;
+
       if (
         !DEFAULT_STAGES.includes(stageName) &&
-        !customStage
+        !customStage &&
+        !previouslyUsedStage
       ) {
         return {
           error: "Stage is not defined for this job.",

@@ -25,6 +25,7 @@ export const CAREER_FIELDS = [
   "Marketing & Communications",
   "Healthcare",
   "Education",
+  "Academia & Research",
   "Engineering",
   "Legal & Compliance",
   "Unclassified",
@@ -462,6 +463,7 @@ const ROLE_DEFINITIONS: RoleDefinition[] = [
     field: "Healthcare",
     role: "Clinical Research",
     patterns: [
+      /\bclinical research coordinator\b/,
       /\bclinical research\b/,
       /\bclinical trial\b/,
       /\bclinical data manager\b/,
@@ -496,6 +498,36 @@ const ROLE_DEFINITIONS: RoleDefinition[] = [
       /\beducation coordinator\b/,
       /\bconseiller pedagogique\b/,
       /\baffaires etudiantes\b/,
+    ],
+  },
+
+  // =====================================
+  // ACADEMIA & RESEARCH
+  // =====================================
+
+  {
+    field: "Academia & Research",
+    role: "Academic Research",
+    patterns: [
+      /\bresearch assistant\b/,
+      /\bgraduate research assistant\b/,
+      /\bresearch associate\b/,
+      /\bresearch fellow\b/,
+      /\bpostdoctoral (researcher|fellow|associate)\b/,
+      /\bpostdoc\b/,
+      /\bassistant de recherche\b/,
+      /\bassocie de recherche\b/,
+      /\bchercheur postdoctoral\b/,
+    ],
+  },
+  {
+    field: "Academia & Research",
+    role: "Research Administration",
+    patterns: [
+      /\bresearch (coordinator|administrator|administration|program manager)\b/,
+      /\bcoordinateur de recherche\b/,
+      /\bcoordonnateur de recherche\b/,
+      /\badministrateur de recherche\b/,
     ],
   },
 

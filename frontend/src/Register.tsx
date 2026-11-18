@@ -60,7 +60,11 @@ function Register() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1>Trackly</h1>
+        <img
+          src="/trackly-logo.svg"
+          alt="Trackly"
+          className="trackly-logo-image"
+        />
         <h2>Create an Account</h2>
 
         <form onSubmit={handleSubmit}>

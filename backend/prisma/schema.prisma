@@ -30,6 +30,7 @@ model JobRecord {
 
   stageDefinitions StageDefinition[]
   stageEvents      StageEvent[]
+  attachments      Attachment[]
 
   @@index([userId])
 }
@@ -40,6 +41,10 @@ model User {
   passwordHash String
   createdAt    DateTime    @default(now())
   jobs         JobRecord[]
+
+  // Profile picture
+  avatarData Bytes?  @db.ByteA
+  avatarMime String?
 }
 
 model StageDefinition {
@@ -66,4 +71,19 @@ model StageEvent {
   createdAt DateTime @default(now())
 
   @@index([jobId, date])
+}
+
+model Attachment {
+  id        Int       @id @default(autoincrement())
+  jobId     Int
+  job       JobRecord @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  filename  String
+  mimeType  String
+  size      Int
+  data      Bytes     @db.ByteA
+
+  createdAt DateTime  @default(now())
+
+  @@index([jobId])
 }

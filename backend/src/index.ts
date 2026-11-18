@@ -1,4 +1,3 @@
-
 import express from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -6,6 +5,7 @@ import { Pool } from "pg";
 import jobsRouter from "./routes/jobs";
 import authRouter from "./routes/auth";
 import progressRouter from "./routes/progress";
+import attachmentsRouter from "./routes/attachments";
 
 const app = express();
 const PORT = 3000;
@@ -53,6 +53,11 @@ app.use("/api/jobs", jobsRouter);
 
 // Monica's authentication
 app.use("/api/auth", authRouter);
+
+app.use("/api/attachments", attachmentsRouter);
+app.listen(PORT, () => {
+  console.log(`Server running at http://localhost:${PORT}`);
+});
 
 // Jennifer's application progress endpoints
 app.use("/api/progress", progressRouter);

@@ -47,7 +47,7 @@ function Login() {
     <div className="login-page">
         <div className="login-card">
         <img
-            src="/trackly-logo_M.svg"
+            src="/trackly-logo.svg"
             alt="Trackly"
             className="trackly-logo-image"
         />

@@ -1,7 +1,7 @@
-
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import bcrypt from "bcryptjs";
+import multer from "multer";
 
 const router = Router();
 
@@ -171,6 +171,260 @@ router.post("/logout", (req, res) => {
       message: "Logout successful!"
     });
   });
+});
+
+
+
+ // Change Username
+router.patch("/username", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({
+      error: "Please log in first."
+    });
+  }
+
+  const { username } = req.body;
+
+  if (typeof username !== "string" || username.trim() === "") {
+    return res.status(400).json({
+      error: "Please enter a valid username."
+    });
+  }
+
+  const cleanUsername = username.trim();
+
+  if (cleanUsername.length > 50) {
+    return res.status(400).json({
+      error: "Username must be 50 characters or less."
+    });
+  }
+
+  try {
+    const existingUser = await prisma.user.findUnique({
+      where: { username: cleanUsername }
+    });
+
+    if (existingUser && existingUser.id !== req.session.userId) {
+      return res.status(409).json({
+        error: "Username already exists."
+      });
+    }
+
+    const user = await prisma.user.update({
+      where: { id: req.session.userId },
+      data: { username: cleanUsername },
+      select: {
+        id: true,
+        username: true
+      }
+    });
+
+    return res.json({
+      message: "Username updated successfully!",
+      user
+    });
+
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      error: "Failed to update username."
+    });
+  }
+});
+
+// Change Password
+router.patch("/password", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({
+      error: "Please log in first."
+    });
+  }
+
+  const { currentPassword, newPassword } = req.body;
+
+  if (
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 8
+  ) {
+    return res.status(400).json({
+      error: "New password must be at least 8 characters."
+    });
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.session.userId }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        error: "User not found."
+      });
+    }
+
+    const validPassword = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash
+    );
+
+    if (!validPassword) {
+      return res.status(401).json({
+        error: "Current password is incorrect."
+      });
+    }
+
+    const samePassword = await bcrypt.compare(
+      newPassword,
+      user.passwordHash
+    );
+
+    if (samePassword) {
+      return res.status(400).json({
+        error: "New password must be different from current password."
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await prisma.user.update({
+      where: { id: req.session.userId },
+      data: { passwordHash }
+    });
+
+    return res.json({
+      message: "Password updated successfully!"
+    });
+
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      error: "Failed to update password."
+    });
+  }
+});
+
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+});
+
+// Upload or replace current user's avatar
+router.post("/avatar", (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Please log in first." });
+    return;
+  }
+
+  avatarUpload.single("avatar")(req, res, async (error) => {
+    if (error) {
+      res.status(400).json({
+        error: error instanceof multer.MulterError &&
+          error.code === "LIMIT_FILE_SIZE"
+          ? "Image must be 2 MB or smaller."
+          : "Upload failed.",
+      });
+      return;
+    }
+
+    const file = req.file;
+
+    if (!file) {
+      res.status(400).json({ error: "Please select an image." });
+      return;
+    }
+
+    const signatures = [
+      {
+        mime: "image/png",
+        valid: file.buffer.subarray(0, 8).equals(
+          Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+        ),
+      },
+      {
+        mime: "image/jpeg",
+        valid: file.buffer.length >= 3 &&
+          file.buffer[0] === 0xff &&
+          file.buffer[1] === 0xd8 &&
+          file.buffer[2] === 0xff,
+      },
+      {
+        mime: "image/webp",
+        valid: file.buffer.toString("ascii", 0, 4) === "RIFF" &&
+          file.buffer.toString("ascii", 8, 12) === "WEBP",
+      },
+    ];
+
+    if (!signatures.some(
+      (item) => item.mime === file.mimetype && item.valid
+    )) {
+      res.status(400).json({
+        error: "Only valid JPG, PNG, and WebP images are allowed.",
+      });
+      return;
+    }
+
+    try {
+      await prisma.user.update({
+        where: { id: req.session.userId! },
+        data: {
+          avatarData: new Uint8Array(file.buffer),
+          avatarMime: file.mimetype,
+        },
+      });
+
+      res.json({ message: "Profile picture updated successfully!" });
+    } catch {
+      res.status(500).json({ error: "Failed to save profile picture." });
+    }
+  });
+});
+
+// Get current user's avatar
+router.get("/avatar", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Please log in first." });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.session.userId },
+      select: { avatarData: true, avatarMime: true },
+    });
+
+    if (!user?.avatarData || !user.avatarMime) {
+      res.status(404).json({ error: "No profile picture." });
+      return;
+    }
+
+    res.setHeader("Content-Type", user.avatarMime);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(Buffer.from(user.avatarData));
+  } catch {
+    res.status(500).json({ error: "Failed to load profile picture." });
+  }
+});
+
+// Remove current user's avatar
+router.delete("/avatar", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "Please log in first." });
+    return;
+  }
+
+  try {
+    await prisma.user.update({
+      where: { id: req.session.userId },
+      data: { avatarData: null, avatarMime: null },
+    });
+
+    res.status(204).end();
+  } catch {
+    res.status(500).json({ error: "Failed to remove profile picture." });
+  }
 });
 
 export default router;

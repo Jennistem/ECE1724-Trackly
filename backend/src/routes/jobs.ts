@@ -1,7 +1,11 @@
-import { Router } from "express";
+
+import { Router, text } from "express";
+import { CsvError } from "csv-parse";
 import { prisma } from "../lib/prisma";
 import { Prisma } from "../generated/prisma/client";
 import { parseJobInput } from "../lib/jobInput";
+import { CsvImportError } from "../lib/jobCsv";
+import { importJobCsv } from "../lib/jobImports";
 
 const router = Router();
 
@@ -14,6 +18,57 @@ router.use((req, res, next) => {
 
     next();
 });
+
+// Import CSV jobs for the current user
+router.post(
+    "/import",
+    text({ type: "text/csv", limit: "1mb" }),
+    async (req, res) => {
+        if (!req.is("text/csv")) {
+            res.status(415).json({
+                error: "Send the CSV file with Content-Type: text/csv.",
+            });
+            return;
+        }
+
+        if (typeof req.body !== "string" || req.body.trim() === "") {
+            res.status(400).json({ error: "The CSV file is empty." });
+            return;
+        }
+
+        try {
+            const result = await importJobCsv(
+                req.body,
+                req.session.userId!
+            );
+
+            res.json(result);
+        } catch (error) {
+            if (
+                error instanceof CsvImportError ||
+                error instanceof CsvError
+            ) {
+                res.status(400).json({ error: error.message });
+                return;
+            }
+
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2034"
+            ) {
+                res.status(409).json({
+                    error: "Another import changed the data. Please retry this import.",
+                });
+                return;
+            }
+
+            console.error("CSV import failed:", error);
+            res.status(500).json({
+                error: "Could not import jobs. Please try again.",
+            });
+        }
+    }
+);
 
 // Get current user's jobs
 router.get("/", async (req, res) => {
@@ -28,7 +83,10 @@ router.get("/", async (req, res) => {
 // Get one job belonging to current user
 router.get("/:id", async (req, res) => {
     const id = Number(req.params.id);
-    const isValidId = Number.isInteger(id) && id > 0 && id <= 2_147_483_647;
+    const isValidId =
+        Number.isInteger(id) &&
+        id > 0 &&
+        id <= 2_147_483_647;
 
     if (!isValidId) {
         res.status(400).json({ error: "Invalid job ID." });
@@ -76,7 +134,10 @@ router.post("/", async (req, res) => {
 // Update only current user's job
 router.put("/:id", async (req, res) => {
     const id = Number(req.params.id);
-    const isValidId = Number.isInteger(id) && id > 0 && id <= 2_147_483_647;
+    const isValidId =
+        Number.isInteger(id) &&
+        id > 0 &&
+        id <= 2_147_483_647;
 
     if (!isValidId) {
         res.status(400).json({ error: "Invalid job ID." });
@@ -118,7 +179,10 @@ router.put("/:id", async (req, res) => {
 // Delete only current user's job
 router.delete("/:id", async (req, res) => {
     const id = Number(req.params.id);
-    const isValidId = Number.isInteger(id) && id > 0 && id <= 2_147_483_647;
+    const isValidId =
+        Number.isInteger(id) &&
+        id > 0 &&
+        id <= 2_147_483_647;
 
     if (!isValidId) {
         res.status(400).json({ error: "Invalid job ID." });

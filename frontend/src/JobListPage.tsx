@@ -18,6 +18,13 @@ type Job = {
   description: string | null;
 };
 
+type CsvImportResult = {
+    total: number;
+    imported: number;
+    skipped: number;
+    issues: { record: number; reason: string }[];
+};
+
 function jobDetailsHref(jobId: number) {
   return `/progress?jobId=${jobId}&from=jobs`;
 }
@@ -164,6 +171,10 @@ function App() {
   const [formError, setFormError] = useState("");
   const [editor, setEditor] = useState<{ job: Job | null } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const csvFileInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
+  const [importError, setImportError] = useState("");
 
   useEffect(() => {
     if (editor && !dialog.current?.open) {
@@ -325,6 +336,57 @@ function App() {
     }
   }
 
+  async function handleCsvImport(file: File) {
+    if (importing) return;
+
+    setImportError("");
+    setImportResult(null);
+
+    if (file.size > 1024 * 1024) {
+      setImportError("The CSV file must be 1 MB or smaller.");
+      return;
+    }
+
+    setImporting(true);
+
+    try {
+      const response = await fetch("/api/jobs/import", {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: file,
+      });
+
+      if (!response.ok) {
+        const details = await response.json().catch(() => null);
+        throw new Error(details?.error || "Could not import the CSV file.");
+      }
+
+      const result: CsvImportResult = await response.json();
+      setImportResult(result);
+
+      try {
+        const jobsResponse = await fetch("/api/jobs");
+        if (!jobsResponse.ok) throw new Error("Could not refresh jobs.");
+
+        const updatedJobs: Job[] = await jobsResponse.json();
+        setJobs(updatedJobs);
+        setSearch("");
+        setLocation("");
+        setCategory("");
+      } catch {
+        setImportError(
+          "Import completed, but the list could not refresh. Refresh the page to see the latest jobs."
+        );
+      }
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "Could not import the CSV file."
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
+
   return (
     <div className="trackly-shell">
       <Sidebar currentPage="jobs" />
@@ -337,15 +399,81 @@ function App() {
             <p>Organize opportunities and find the next role to apply for.</p>
           </div>
 
-          <button
-            type="button"
-            className="job-list-primary"
-            disabled={loading || Boolean(loadError)}
-            onClick={() => openJobForm(null)}
-          >
-            + Add job
-          </button>
+          <div className="job-list-header-actions">
+            <button
+              type="button"
+              disabled={loading || Boolean(loadError)}
+              onClick={() => openJobForm(null)}
+            >
+              + Add job
+            </button>
+
+            <div className="job-list-csv-actions">
+              <a
+                className="job-list-template"
+                href="/job-import-template.csv"
+                download
+              >
+                Download template
+              </a>
+
+              <button
+                type="button"
+                className="job-list-primary"
+                disabled={loading || Boolean(loadError) || importing}
+                onClick={() => csvFileInput.current?.click()}
+              >
+                {importing ? "Importing…" : "↑ Import CSV"}
+              </button>
+
+              <input
+                ref={csvFileInput}
+                type="file"
+                accept=".csv,text/csv"
+                disabled={importing}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+
+                  if (file) void handleCsvImport(file);
+                }}
+                hidden
+              />
+            </div>
+          </div>
         </header>
+
+        {(importing || importResult || importError) && (
+          <div className="job-list-import-feedback">
+            {importing && <p role="status">Importing CSV…</p>}
+
+            {importResult && (
+              <>
+                <p role="status">
+                  Imported {importResult.imported} of {importResult.total} records.
+                  {" "}{importResult.skipped} skipped.
+                </p>
+
+                {importResult.issues.length > 0 && (
+                  <details>
+                    <summary>View skipped records</summary>
+                    <ul>
+                      {importResult.issues.map((issue) => (
+                        <li key={issue.record}>
+                          Record {issue.record} — {issue.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            )}
+
+            {importError && (
+              <p className="job-list-error" role="alert">{importError}</p>
+            )}
+          </div>
+        )}
 
         <div className="job-list-card">
           <div className="job-list-filters">

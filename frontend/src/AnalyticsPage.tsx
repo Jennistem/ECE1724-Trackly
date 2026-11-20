@@ -494,7 +494,7 @@ function OutcomeChart({
               />
 
               <Bar
-                name="Bayesian-adjusted"
+                name="Adjusted"
                 dataKey="adjusted"
                 fill={COLORS.adjusted}
                 radius={[5, 5, 0, 0]}
@@ -1265,10 +1265,32 @@ function AnalyticsPage() {
                   </h2>
 
                   <p className="trackly-muted">
-                    Compare recorded and
-                    Bayesian-adjusted outcome rates
-                    across job categories.
-                  </p>
+  Compare observed and adjusted outcome rates across job categories.
+</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById("trackly-methodology")?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                      const details = document.getElementById("trackly-methodology");
+                      if (details instanceof HTMLDetailsElement) {
+                        details.open = true;
+                      }
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      color: "#6755c5",
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                      fontSize: 13,
+                    }}
+                  >
+                    * How are adjusted rates calculated?
+                  </button>
                 </div>
 
                 <button
@@ -1454,7 +1476,7 @@ function AnalyticsPage() {
             </section>
 
             <section className="trackly-analytics">
-              <details>
+              <details id="trackly-methodology">
                 <summary
                   style={{
                     cursor: "pointer",

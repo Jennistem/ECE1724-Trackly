@@ -23,6 +23,7 @@ export const CAREER_FIELDS = [
   "Finance",
   "Human Resources",
   "Marketing & Communications",
+  "Arts, Design & Creative",
   "Healthcare",
   "Education",
   "Academia & Research",
@@ -429,6 +430,65 @@ const ROLE_DEFINITIONS: RoleDefinition[] = [
       /\bpr specialist\b/,
       /\brelations publiques\b/,
       /\bcharge de communication\b/,
+    ],
+  },
+  // =====================================
+  // ARTS, DESIGN & CREATIVE
+  // =====================================
+
+  {
+    field: "Arts, Design & Creative",
+    role: "Graphic Design",
+    patterns: [
+      /\bgraphic design(er)?\b/,
+      /\bvisual design(er)?\b/,
+      /\bdesigner graphique\b/,
+    ],
+  },
+  {
+    field: "Arts, Design & Creative",
+    role: "Illustration & Fine Arts",
+    patterns: [
+      /\billustrat(or|ion|eur|rice)\b/,
+      /\bconcept artist\b/,
+      /\bfine artist\b/,
+      /\bvisual artist\b/,
+      /\bartiste visuel\b/,
+    ],
+  },
+  {
+    field: "Arts, Design & Creative",
+    role: "Animation & Game Art",
+    patterns: [
+      /\banimat(or|ion|eur|rice)\b/,
+      /\b3d artist\b/,
+      /\bgame artist\b/,
+      /\bcharacter artist\b/,
+      /\benvironment artist\b/,
+      /\btechnical artist\b/,
+    ],
+  },
+  {
+    field: "Arts, Design & Creative",
+    role: "UX/UI Design",
+    patterns: [
+      /\bux designer\b/,
+      /\bui designer\b/,
+      /\bux ui designer\b/,
+      /\buser experience designer\b/,
+      /\buser interface designer\b/,
+      /\bproduct designer\b/,
+    ],
+  },
+  {
+    field: "Arts, Design & Creative",
+    role: "Creative Production",
+    patterns: [
+      /\bart director\b/,
+      /\bcreative director\b/,
+      /\bvideo editor\b/,
+      /\bphotograph(er|y)\b/,
+      /\bphotographe\b/,
     ],
   },
 

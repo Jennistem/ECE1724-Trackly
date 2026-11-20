@@ -13,9 +13,10 @@ model JobRecord {
   company        String
   title          String
   location       String?
-  industry       String?
-  category       String?
-  salary         String?
+  industry                  String?
+  category                  String?
+  analyticsCategoryOverride String?
+  salary                    String?
   deadline       DateTime? @db.Date
   applicationUrl String?
   description    String?

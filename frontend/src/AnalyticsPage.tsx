@@ -931,10 +931,10 @@ function ManageJobCategories({
   async function resetAllToAuto() {
     if (busyId !== null || resettingAll) return;
     const confirmed = window.confirm(
-      `Reset all saved categories to automatic detection?\n\n` +
-      `${overrideCount} submitted application(s) currently have saved category overrides. ` +
-      `This action will also reset overrides on Planned jobs, if any.\n\n` +
-      `Your manually selected categories will be cleared. Other job details will not change.`
+    `Reset all saved categories to automatic detection?\n\n` +
+    `${overrideCount} submitted application(s) currently have saved category overrides.\n\n` +
+    `Only Outcome Analytics overrides on non-Planned jobs will be cleared. ` +
+    `Original Job List categories, Planned jobs, and other job details will not change.`
     );
     if (!confirmed) return;
     setResettingAll(true);

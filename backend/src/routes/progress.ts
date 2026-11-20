@@ -88,7 +88,11 @@ const LEGACY_ROLES: Record<string, string> = {
   "uncategorized": UNCLASSIFIED, "unclassified": UNCLASSIFIED,
 };
 
-type CategoryJob = { title: string; category: string | null };
+type CategoryJob = {
+  title: string;
+  category: string | null;
+  analyticsCategoryOverride: string | null;
+};
 type ResolvedCategory = {
   field: string;
   role: string;
@@ -97,13 +101,47 @@ type ResolvedCategory = {
   normalizedTitle: string;
 };
 
+function classifyImportedCategory(category: string | null) {
+  const saved = category?.trim().toLowerCase();
+  if (!saved) return null;
+
+  const mapped = LEGACY_ROLES[saved] ?? saved;
+  const field = ROLE_TO_FIELD.get(mapped.toLowerCase());
+
+  if (!field) return null;
+
+  const role = TAXONOMY[field].find(
+    (candidate) => candidate.toLowerCase() === mapped.toLowerCase()
+  )!;
+
+  return { field, role };
+}
+
 function resolveCategory(job: CategoryJob): ResolvedCategory {
   const inferred = classifyJobTitle(job.title);
-  const saved = job.category?.trim();
+  const saved = job.analyticsCategoryOverride?.trim();
+
   if (!saved) {
+    const imported =
+      inferred.role === UNCLASSIFIED
+        ? classifyImportedCategory(job.category)
+        : null;
+
+    if (imported) {
+      return {
+        field: imported.field,
+        role: imported.role,
+        source: "rule",
+        confidence: 0.8,
+        normalizedTitle: inferred.normalizedTitle,
+      };
+    }
+
     return {
-      field: inferred.field, role: inferred.role,
-      source: inferred.source, confidence: inferred.confidence,
+      field: inferred.field,
+      role: inferred.role,
+      source: inferred.source,
+      confidence: inferred.confidence,
       normalizedTitle: inferred.normalizedTitle,
     };
   }
@@ -278,12 +316,18 @@ router.get("/analytics", async (_req, res) => {
       .map(({ job, classification }) => ({
         id: job.id, company: job.company, title: job.title,
         category: classification.role === UNCLASSIFIED ? "Uncategorized" : classification.role,
-        savedCategory: job.category,
+        savedCategory: job.analyticsCategoryOverride,
         source: classification.source === "rule" ? "inferred" : classification.source === "unclassified" ? "uncategorized" : "manual",
         field: classification.field, role: classification.role,
         // Preview the rule-based result even when a manual override is saved.
-        autoField: classifyJobTitle(job.title).field,
-        autoRole: classifyJobTitle(job.title).role,
+        autoField: resolveCategory({
+          ...job,
+          analyticsCategoryOverride: null,
+        }).field,
+        autoRole: resolveCategory({
+          ...job,
+          analyticsCategoryOverride: null,
+        }).role,
         confidence: classification.confidence,
         normalizedTitle: classification.normalizedTitle,
       }))
@@ -504,8 +548,14 @@ router.get("/analytics", async (_req, res) => {
 router.patch("/categories/reset-auto", async (req, res) => {
   try {
     const result = await prisma.jobRecord.updateMany({
-      where: { userId: req.session.userId!, category: { not: null } },
-      data: { category: null },
+      where: {
+        userId: req.session.userId!,
+        stage: { not: "Planned" },
+        analyticsCategoryOverride: { not: null },
+      },
+      data: {
+        analyticsCategoryOverride: null,
+      },
     });
     res.json({ updatedCount: result.count });
   } catch (error) {
@@ -535,7 +585,10 @@ router.patch("/category-by-title", async (req, res) => {
     }
     const result = await prisma.jobRecord.updateMany({
       where: { userId: req.session.userId!, id: { in: ids } },
-      data: { category: requestedRole === null ? null : canonicalRole(requestedRole) },
+      data: {
+        analyticsCategoryOverride:
+          requestedRole === null ? null : canonicalRole(requestedRole),
+      },
     });
     res.json({ updatedCount: result.count, normalizedTitle, role: requestedRole });
   } catch (error) {
@@ -568,13 +621,17 @@ router.patch("/:id/category", async (req, res) => {
       return;
     }
     const updated = await prisma.jobRecord.update({
-      where: { id, userId: req.session.userId! }, data: { category: category === null ? null : canonicalRole(category) },
+      where: { id, userId: req.session.userId! },
+      data: {
+        analyticsCategoryOverride:
+          category === null ? null : canonicalRole(category),
+      },
     });
     const classification = resolveCategory(updated);
     res.json({
       id: updated.id, company: updated.company, title: updated.title,
       category: classification.role === UNCLASSIFIED ? "Uncategorized" : classification.role,
-      savedCategory: updated.category,
+      savedCategory: updated.analyticsCategoryOverride,
       source: classification.source === "rule" ? "inferred" : classification.source === "unclassified" ? "uncategorized" : "manual",
       field: classification.field, role: classification.role,
     });

@@ -4,6 +4,16 @@ import { prisma } from "../lib/prisma";
 import { classifyJobTitle, getCareerTaxonomy, normalizeJobTitle, UNCLASSIFIED } from "../utils/jobClassifier";
 
 const router = Router();
+router.use((req, res, next) => {
+  if (!req.session.userId) {
+    res.status(401).json({
+      error: "Authentication required.",
+    });
+    return;
+  }
+
+  next();
+});
 
 const DEFAULT_STAGES = [
   "Planned",
@@ -247,10 +257,15 @@ function evidenceLevel(count: number): string {
 // GET /api/progress
 // ========================================
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: submittedApplicationFilter,
+      where: {
+        AND: [
+          submittedApplicationFilter,
+          { userId: req.session.userId! },
+        ],
+      },
       include: jobDetailsInclude,
       orderBy: { id: "asc" },
     });
@@ -268,10 +283,15 @@ router.get("/", async (_req, res) => {
 // GET /api/progress/analytics
 // ========================================
 
-router.get("/analytics", async (_req, res) => {
+router.get("/analytics", async (req, res) => {
   try {
     const jobs = await prisma.jobRecord.findMany({
-      where: submittedApplicationFilter,
+      where: {
+        AND: [
+          submittedApplicationFilter,
+          { userId: req.session.userId! },
+        ],
+      },
       include: {
         stageEvents: true,
       },
@@ -656,8 +676,11 @@ router.get("/:id/available-stages", async (req, res) => {
   }
 
   try {
-    const job = await prisma.jobRecord.findUnique({
-      where: { id },
+    const job = await prisma.jobRecord.findFirst({
+      where: {
+        id,
+        userId: req.session.userId!,
+      },
     });
 
     if (!job) {
@@ -702,8 +725,11 @@ router.get("/:id", async (req, res) => {
   }
 
   try {
-    const job = await prisma.jobRecord.findUnique({
-      where: { id },
+    const job = await prisma.jobRecord.findFirst({
+      where: {
+        id,
+        userId: req.session.userId!,
+      },
       include: jobDetailsInclude,
     });
 
@@ -761,8 +787,11 @@ router.patch("/:id/stage", async (req, res) => {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const job = await tx.jobRecord.findUnique({
-        where: { id },
+      const job = await tx.jobRecord.findFirst({
+        where: {
+          id,
+          userId: req.session.userId!,
+        },
       });
 
       if (!job) {
@@ -877,8 +906,11 @@ router.post("/:id/stages", async (req, res) => {
   const stageName = name.trim();
 
   try {
-    const job = await prisma.jobRecord.findUnique({
-      where: { id },
+    const job = await prisma.jobRecord.findFirst({
+      where: {
+        id,
+        userId: req.session.userId!,
+      },
     });
 
     if (!job) {
@@ -958,8 +990,11 @@ router.patch("/:id/notes", async (req, res) => {
   }
 
   try {
-    const existing = await prisma.jobRecord.findUnique({
-      where: { id },
+    const existing = await prisma.jobRecord.findFirst({
+      where: {
+        id,
+        userId: req.session.userId!,
+      },
     });
 
     if (!existing) {
@@ -970,7 +1005,10 @@ router.patch("/:id/notes", async (req, res) => {
     }
 
     const updated = await prisma.jobRecord.update({
-      where: { id },
+      where: {
+        id,
+        userId: req.session.userId!,
+      },
       data: { notes },
     });
 
@@ -1014,8 +1052,11 @@ router.patch(
     try {
       const result = await prisma.$transaction(
         async (tx) => {
-          const job = await tx.jobRecord.findUnique({
-            where: { id },
+          const job = await tx.jobRecord.findFirst({
+            where: {
+              id,
+              userId: req.session.userId!,
+            },
           });
 
           if (!job) {
@@ -1110,8 +1151,11 @@ router.delete(
     try {
       const result = await prisma.$transaction(
         async (tx) => {
-          const job = await tx.jobRecord.findUnique({
-            where: { id },
+          const job = await tx.jobRecord.findFirst({
+            where: {
+              id,
+              userId: req.session.userId!,
+            },
           });
 
           if (!job) {

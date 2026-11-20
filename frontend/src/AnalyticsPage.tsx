@@ -1162,7 +1162,7 @@ function AnalyticsPage() {
     <div className="trackly-shell">
       <Sidebar currentPage="analytics" />
 
-      <main className="trackly-main">
+      <main className="trackly-main min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
         <div className="trackly-topline">
           <span>
             Personal application workspace

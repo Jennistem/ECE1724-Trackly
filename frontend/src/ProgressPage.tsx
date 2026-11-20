@@ -1401,7 +1401,7 @@ function ProgressPage() {
     <div className="trackly-shell">
       <Sidebar currentPage="progress" />
 
-      <main className="trackly-main">
+      <main className="trackly-main min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
         <div className="trackly-topline">
           <span>Personal application workspace</span>
 
@@ -1461,7 +1461,7 @@ function ProgressPage() {
               </div>
             </div>
 
-            <div className="trackly-stats">
+            <div className="trackly-stats grid grid-cols-2 min-[701px]:grid-cols-3 min-[1001px]:grid-cols-5 gap-3 mb-[22px]">
               {[
                 [
                   "Total applied",
@@ -1493,19 +1493,24 @@ function ProgressPage() {
                     ).length,
                 ],
               ].map(([label, value]) => (
-                <div
-                  className="trackly-stat"
-                  key={label}
-                >
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
+<div
+  className="trackly-stat bg-white border border-[#e0e4e9] rounded-[7px] px-5 py-4"
+  key={label}
+>
+  <span className="block text-xs text-[#89929c]">
+    {label}
+  </span>
+  <strong className="block text-[27px] font-[550] mt-[5px]">
+    {value}
+  </strong>
+</div>
               ))}
             </div>
 
             <div className="trackly-card">
-              <div className="trackly-filters">
+            <div className="trackly-filters flex flex-wrap gap-[10px] p-4">
                 <input
+                  className="flex-1 min-w-[200px] max-[400px]:min-w-0 max-[400px]:w-full"
                   type="search"
                   aria-label="Search applications"
                   placeholder="Search jobs or companies..."

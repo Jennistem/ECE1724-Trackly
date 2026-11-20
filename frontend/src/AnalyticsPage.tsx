@@ -559,7 +559,7 @@ function RecruitmentFunnel({
 }) {
   const steps = [
     {
-      label: "Submitted",
+      label: "Applied",
       count: analytics.totalSubmitted,
       color: "#4b79b9",
     },
@@ -1161,9 +1161,6 @@ function AnalyticsPage() {
             Personal application workspace
           </span>
 
-          <span className="trackly-demo-label">
-            Connected to PostgreSQL
-          </span>
         </div>
 
 
@@ -1179,7 +1176,9 @@ function AnalyticsPage() {
 
         <div className="trackly-heading">
           <div>
-            <h1>Outcome Analytics</h1>
+          <h1 className="!text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
+  Outcome Analytics
+</h1>
 
             <p>
               Explore recruitment outcomes,
@@ -1279,15 +1278,7 @@ function AnalyticsPage() {
                         details.open = true;
                       }
                     }}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      color: "#6755c5",
-                      cursor: "pointer",
-                      textDecoration: "underline",
-                      fontSize: 13,
-                    }}
+className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline text-[13px]"
                   >
                     * How are adjusted rates calculated?
                   </button>

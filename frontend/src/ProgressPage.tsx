@@ -1512,9 +1512,6 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
         <div className="mb-8 flex justify-between gap-4 text-xs text-[#7d8793]">
           <span>Personal application workspace</span>
 
-          <span className="rounded bg-[#e9edf2] px-2 py-[3px]">
-            Connected to PostgreSQL
-          </span>
         </div>
 
         {loading && (
@@ -1561,7 +1558,9 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
           <>
             <div className="mb-6 flex flex-col items-start gap-4 min-[701px]:flex-row min-[701px]:items-center min-[701px]:justify-between [&_h1]:mb-[5px] [&_h1]:text-[26px] [&_h1]:leading-[1.3] [&_h1]:font-semibold [&_h1]:tracking-[-0.6px] [&_h1]:text-[#243040] [&_p]:text-[#808b97]">
               <div>
-                <h1>Application Progress</h1>
+              <h1 className="!text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
+  Application Progress
+</h1>
                 <p>
                   Follow your applications and record
                   every step of the process.

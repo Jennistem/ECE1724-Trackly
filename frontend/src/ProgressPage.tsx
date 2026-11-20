@@ -4,6 +4,7 @@ import JobDetails from "./JobDetails";
 import type { Job, StageEvent } from "./JobDetails";
 import "./Trackly.css";
 import Sidebar from "./Sidebar";
+import { Button } from "./components/ui/button";
 
 type ApiStageEvent = {
   id: number;
@@ -1750,9 +1751,15 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                     disabled={busy || bulkSaving}
                     onChange={(event) => setBulkDate(event.target.value)} />
                 </label>
-                <button type="button" className={primaryClasses}
-                  disabled={busy || bulkSaving || !bulkStage || selectedActiveIds.length === 0}
-                  onClick={prepareBulkUpdate}>Update selected</button>
+                <Button
+  type="button"
+  variant="outline"
+  className={primaryClasses}
+  disabled={busy || bulkSaving || !bulkStage || selectedActiveIds.length === 0}
+  onClick={prepareBulkUpdate}
+>
+  Update selected
+</Button>
                   <button type="button" disabled={busy || bulkSaving}
                     onClick={() => setSelectedBulkIds([])}
                     className="border-0 bg-transparent text-xs text-slate-500 hover:underline">

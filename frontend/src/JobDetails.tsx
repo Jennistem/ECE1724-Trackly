@@ -36,6 +36,7 @@ type JobDetailsProps = {
   onSaveNotes: () => void;
   onEditEventDate: (event: StageEvent) => void;
   onDeleteEvent: (event: StageEvent) => void;
+  onAddTimelineEvent: (stage: string, date: string) => void;
   renderStageSelector: (job: Job) => ReactNode;
   onJobSaved?: () => void | Promise<void>;
 };
@@ -51,12 +52,17 @@ function JobDetails({
   onSaveNotes,
   onEditEventDate,
   onDeleteEvent,
+  onAddTimelineEvent,
   renderStageSelector,
   onJobSaved,
 }: JobDetailsProps) {
   const [editingJob, setEditingJob] = useState(false);
   const [savingJob, setSavingJob] = useState(false);
   const [jobError, setJobError] = useState("");
+  const [addingEvent, setAddingEvent] = useState(false);
+  const [eventStage, setEventStage] = useState("");
+  const [eventDate, setEventDate] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const timelineStages = [...new Set(["Planned", "Applied", "Online Assessment", "Interview Invitation", "Interview", "Offer", "Rejected", "Ghosted", ...job.customStages, ...job.history.map((event) => event.stage), job.stage])];
 
   // Identify the current stage by effective date.
   // If two events share the same date, the higher ID
@@ -132,13 +138,13 @@ function JobDetails({
     <>
       <button
         type="button"
-        className="trackly-back"
+        className="mb-4 text-sm font-medium text-indigo-700 hover:underline"
         onClick={onBack}
       >
         ← {backLabel}
       </button>
 
-      <div className="trackly-heading">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 [&_h1]:text-2xl [&_h1]:font-semibold [&_p]:text-slate-500">
         <div>
           <h1>{job.title}</h1>
           <p>
@@ -151,15 +157,15 @@ function JobDetails({
       </div>
 
       {message && (
-        <div className="trackly-notice">
+        <div className="my-3 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-slate-700">
           {message}
         </div>
       )}
 
-      <div className="trackly-detail-grid">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
         <div>
-          <section className="trackly-card trackly-pad">
-            <div className="trackly-section-title">
+          <section className="rounded-lg border border-slate-200 bg-white p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 [&_h2]:text-lg [&_h2]:font-semibold">
               <h2>Job information</h2>
 
               {!editingJob && (
@@ -169,111 +175,85 @@ function JobDetails({
                   onClick={openJobEditor}
                   aria-label="Edit job information"
                   title="Edit job information"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "6px 12px",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    background: "transparent",
-                    color: "inherit",
-                    cursor:
-                      busy || savingJob
-                        ? "not-allowed"
-                        : "pointer",
-                    fontSize: "13px",
-                  }}
+                  className="rounded-md border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   ✎ Edit
                 </button>
               )}
             </div>
 
-            <div className="trackly-divider" />
+            <div className="my-4 border-t border-slate-200" />
 
             {editingJob ? (
               <form onSubmit={handleSaveJob}>
                 <fieldset
-                  disabled={savingJob || busy}
-                  style={{
-                    border: "none",
-                    padding: 0,
-                    margin: 0,
-                    minWidth: 0,
-                  }}
+                  disabled={savingJob || busy} className="m-0 min-w-0 border-0 p-0"
                 >
-                  <div className="trackly-info-grid">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Company name
                       </div>
                       <input
                         name="company"
                         defaultValue={job.company}
-                        required
-                        style={{ width: "100%" }}
+                        required className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Position title
                       </div>
                       <input
                         name="title"
                         defaultValue={job.title}
-                        required
-                        style={{ width: "100%" }}
+                        required className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Location
                       </div>
                       <input
                         name="location"
-                        defaultValue={job.location ?? ""}
-                        style={{ width: "100%" }}
+                        defaultValue={job.location ?? ""} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Job category
                       </div>
                       <input
                         name="category"
-                        defaultValue={job.category ?? ""}
-                        style={{ width: "100%" }}
+                        defaultValue={job.category ?? ""} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Industry
                       </div>
                       <input
                         name="industry"
-                        defaultValue={job.industry ?? ""}
-                        style={{ width: "100%" }}
+                        defaultValue={job.industry ?? ""} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Salary
                       </div>
                       <input
                         name="salary"
-                        defaultValue={job.salary ?? ""}
-                        style={{ width: "100%" }}
+                        defaultValue={job.salary ?? ""} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Application deadline
                       </div>
                       <input
@@ -281,13 +261,12 @@ function JobDetails({
                         type="date"
                         defaultValue={
                           job.deadline?.slice(0, 10) ?? ""
-                        }
-                        style={{ width: "100%" }}
+                        } className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
 
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Application link
                       </div>
                       <input
@@ -295,19 +274,15 @@ function JobDetails({
                         type="url"
                         defaultValue={
                           job.applicationUrl ?? ""
-                        }
-                        style={{ width: "100%" }}
+                        } className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
                   </div>
 
-                  <div
-                    style={{
-                      marginTop: "16px",
-                    }}
+                  <div className="mt-4"
                   >
                     <label>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         Job description
                       </div>
 
@@ -316,11 +291,7 @@ function JobDetails({
                         rows={4}
                         defaultValue={
                           job.description ?? ""
-                        }
-                        style={{
-                          width: "100%",
-                          boxSizing: "border-box",
-                        }}
+                        } className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </label>
                   </div>
@@ -328,42 +299,27 @@ function JobDetails({
                   {jobError && (
                     <p
                       role="alert"
-                      style={{
-                        color: "#dc2626",
-                        marginTop: "12px",
-                      }}
+                      className="mt-3 text-red-600"
                     >
                       {jobError}
                     </p>
                   )}
 
                   <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "flex-end",
-                      gap: "10px",
-                      marginTop: "16px",
-                    }}
+                    className="mt-4 flex justify-end gap-2.5"
                   >
                     <button
                       type="button"
                       disabled={savingJob}
                       onClick={closeJobEditor}
-                      style={{
-                        padding: "8px 14px",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "6px",
-                        background: "transparent",
-                        color: "inherit",
-                        cursor: "pointer",
-                      }}
+                      className="rounded-md border border-slate-300 px-3.5 py-2 text-sm hover:bg-slate-50"
                     >
                       Cancel
                     </button>
 
                     <button
                       type="submit"
-                      className="trackly-primary"
+                      className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                       disabled={savingJob || busy}
                     >
                       {savingJob
@@ -375,7 +331,7 @@ function JobDetails({
               </form>
             ) : (
               <>
-                <div className="trackly-info-grid">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {[
                     ["Company", job.company],
                     ["Location", job.location],
@@ -388,7 +344,7 @@ function JobDetails({
                     ],
                   ].map(([label, value]) => (
                     <div key={label}>
-                      <div className="trackly-label">
+                      <div className="mb-1 text-xs font-semibold text-slate-500">
                         {label}
                       </div>
                       <div>
@@ -398,7 +354,7 @@ function JobDetails({
                   ))}
                 </div>
 
-                <div className="trackly-label">
+                <div className="mb-1 text-xs font-semibold text-slate-500">
                   Job description
                 </div>
 
@@ -421,37 +377,64 @@ function JobDetails({
           </section>
 
           <section
-            className="trackly-card trackly-pad"
+            className="rounded-lg border border-slate-200 bg-white p-5"
             id="application-timeline"
           >
-            <div className="trackly-section-title">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 [&_h2]:text-lg [&_h2]:font-semibold">
               <h2>Application timeline</h2>
-              {renderStageSelector(job)}
+              <button type="button" disabled={busy} onClick={() => setAddingEvent((open) => !open)}
+                className="rounded-md border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">
+                {addingEvent ? "Cancel" : "+ Add timeline event"}
+              </button>
             </div>
+            {addingEvent && (
+              <form className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!eventStage || !eventDate) return;
+                  onAddTimelineEvent(eventStage, eventDate);
+                  // Keep the form visible until the parent confirms or cancels.
+                }}>
+                <label className="flex min-w-[160px] flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
+                  Event stage
+                  <select required value={eventStage} onChange={(event) => setEventStage(event.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800">
+                    <option value="">Choose a stage...</option>
+                    {timelineStages.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                  Effective date
+                  <input required type="date" max={new Date().toLocaleDateString("en-CA")} value={eventDate}
+                    onChange={(event) => setEventDate(event.target.value)}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800" />
+                </label>
+                <button type="submit" disabled={busy || !eventStage || !eventDate}
+                  className="rounded-md bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                  Add event
+                </button>
+                <p className="w-full text-xs text-slate-500">The latest event determines the current stage. Unexpected stage sequences require confirmation.</p>
+              </form>
+            )}
 
-            <p className="trackly-muted">
+            <p className="text-sm text-slate-500">
               Edit an event's date or delete an
               incorrect stage update. Deleting an
               event also updates your analytics.
             </p>
 
-            <div className="trackly-timeline">
+            <div className="space-y-3">
               {job.history.length === 0 && (
-                <p className="trackly-muted">
+                <p className="text-sm text-slate-500">
                   No recruitment history recorded yet.
                 </p>
               )}
 
               {job.history.map((event) => (
                 <div
-                  className="trackly-event"
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 px-3 py-3"
                   key={event.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                  }}
+                  
                 >
                   <strong>{event.stage}</strong>
 
@@ -462,23 +445,14 @@ function JobDetails({
                       onEditEventDate(event)
                     }
                     title="Edit this event's date"
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "inherit",
-                      cursor: busy
-                        ? "wait"
-                        : "pointer",
-                      textDecoration: "underline",
-                      padding: 0,
-                    }}
+                    className="border-0 bg-transparent p-0 underline disabled:cursor-wait"
                   >
                     {event.date} ✎
                   </button>
 
                   {event.id === latestEventId &&
                     event.stage === job.stage && (
-                      <span className="trackly-current">
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
                         Current
                       </span>
                     )}
@@ -491,18 +465,7 @@ function JobDetails({
                     }
                     title={`Delete ${event.stage} event`}
                     aria-label={`Delete ${event.stage} event dated ${event.date}`}
-                    style={{
-                      marginLeft: "auto",
-                      padding: "5px 10px",
-                      border: "1px solid #dc2626",
-                      borderRadius: "6px",
-                      background: "transparent",
-                      color: "#dc2626",
-                      cursor: busy
-                        ? "wait"
-                        : "pointer",
-                      fontSize: "12px",
-                    }}
+                    className="ml-auto rounded-md border border-red-600 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-wait"
                   >
                     Delete
                   </button>
@@ -513,10 +476,10 @@ function JobDetails({
         </div>
 
         <div>
-          <section className="trackly-card trackly-pad">
+          <section className="rounded-lg border border-slate-200 bg-white p-5">
             <h2>My notes</h2>
 
-            <p className="trackly-muted">
+            <p className="text-sm text-slate-500">
               Keep preparation notes, conversations,
               or personal thoughts.
             </p>
@@ -532,7 +495,7 @@ function JobDetails({
 
             <button
               type="button"
-              className="trackly-primary"
+              className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
               disabled={busy}
               onClick={onSaveNotes}
             >

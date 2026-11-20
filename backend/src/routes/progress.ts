@@ -19,12 +19,11 @@ const DEFAULT_STAGES = [
   "Planned",
   "Applied",
   "Online Assessment",
+  "Interview Invitation",
   "Interview",
-  "First Interview",
-  "Second Interview",
-  "HR Interview",
   "Offer",
   "Rejected",
+  "Ghosted",
 ];
 
 function validId(value: string | undefined): number | null {
@@ -54,10 +53,7 @@ function validDate(value: unknown): Date | null {
 }
 
 const submittedApplicationFilter = {
-  OR: [
-    { stage: { not: "Planned" } },
-    { stageEvents: { some: {} } },
-  ],
+  stage: { not: "Planned" },
 };
 
 const jobDetailsInclude = {
@@ -808,10 +804,30 @@ router.patch("/:id/stage", async (req, res) => {
         ],
       });
 
+      const duplicateEvent = await tx.stageEvent.findFirst({
+        where: {
+          jobId: id,
+          stage: stageName,
+          date: effectiveDate,
+        },
+      });
+      
+      if (duplicateEvent) {
+        return {
+          error: "This stage is already recorded on this date.",
+        } as const;
+      }
+
       const isHistorical =
         latestEvent !== null &&
         effectiveDate.getTime() <
           latestEvent.date.getTime();
+      
+      if (stageName === "Planned" && isHistorical) {
+        return {
+          error: "Returning to Planned requires an effective date on or after the latest timeline event.",
+        } as const;
+      }
 
       if (job.stage === stageName && !isHistorical) {
         return {
@@ -877,6 +893,80 @@ router.patch("/:id/stage", async (req, res) => {
     res.status(500).json({
       error: "Failed to update stage.",
     });
+  }
+});
+
+// ========================================
+// POST /api/progress/:id/events
+// Record a timeline milestone without changing the current application stage.
+// ========================================
+router.post("/:id/events", async (req, res) => {
+  const id = validId(req.params.id);
+  if (id === null) {
+    res.status(400).json({ error: "Invalid job ID." });
+    return;
+  }
+  const stage = typeof req.body?.stage === "string" ? req.body.stage.trim() : "";
+  const date = validDate(req.body?.date);
+  if (!stage || !date) {
+    res.status(400).json({ error: "A valid stage and date are required." });
+    return;
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const job = await tx.jobRecord.findFirst({ where: { id, userId: req.session.userId! } });
+      if (!job) return { error: "Job not found." } as const;
+      const customStage = await tx.stageDefinition.findFirst({ where: { jobId: id, name: stage } });
+      const previouslyRecorded = await tx.stageEvent.findFirst({ where: { jobId: id, stage } });
+      if (!DEFAULT_STAGES.includes(stage) && !customStage && !previouslyRecorded && job.stage !== stage) {
+        return { error: "Stage is not defined for this job." } as const;
+      }
+
+      const duplicateEvent = await tx.stageEvent.findFirst({
+        where: {
+          jobId: id,
+          stage,
+          date,
+        },
+      });
+      
+      if (duplicateEvent) {
+        return {
+          error: "This stage is already recorded on this date.",
+        } as const;
+      }
+      
+await tx.stageEvent.create({
+  data: { jobId: id, stage, date },
+});
+
+const latestEvent = await tx.stageEvent.findFirst({
+  where: { jobId: id },
+  orderBy: [
+    { date: "desc" },
+    { id: "desc" },
+  ],
+});
+
+
+
+const updated = await tx.jobRecord.update({
+  where: { id },
+  data: {
+    stage: latestEvent?.stage ?? "Planned",
+  },
+  include: jobDetailsInclude,
+});
+      return { job: updated } as const;
+    });
+    if ("error" in result) {
+      res.status(result.error === "Job not found." ? 404 : 400).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result.job);
+  } catch (error) {
+    console.error("Timeline event creation failed:", error);
+    res.status(500).json({ error: "Failed to add timeline event." });
   }
 });
 
@@ -1078,6 +1168,9 @@ router.patch(
             } as const;
           }
 
+          const previousLatest = await tx.stageEvent.findFirst({
+            where: { jobId: id }, orderBy: [{ date: "desc" }, { id: "desc" }],
+          });
           const updated = await tx.stageEvent.update({
             where: { id: eventId },
             data: { date },
@@ -1095,7 +1188,7 @@ router.patch(
           const currentStage =
             latestEvent?.stage ?? "Planned";
 
-          if (job.stage !== currentStage) {
+          if (previousLatest?.id === eventId && previousLatest.stage === job.stage && job.stage !== currentStage) {
             await tx.jobRecord.update({
               where: { id },
               data: {
@@ -1193,7 +1286,7 @@ router.delete(
             where: { id: eventId },
           });
 
-          if (deletingLatest) {
+          if (deletingLatest && latestEvent?.stage === job.stage) {
             const previousEvent =
               await tx.stageEvent.findFirst({
                 where: { jobId: id },

@@ -295,6 +295,36 @@ router.get("/analytics", async (req, res) => {
 
     const total = jobs.length;
 
+    const completedStages = new Set(["Offer", "Rejected", "Ghosted"]);
+
+const activeApplications = jobs.filter(
+  (job) => !completedStages.has(job.stage)
+);
+
+const now = Date.now();
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const staleAppliedCount = activeApplications.filter((job) => {
+  if (job.stage !== "Applied") return false;
+
+  const latestEvent = job.stageEvents.reduce<Date | null>(
+    (latest, event) =>
+      !latest || event.date > latest ? event.date : latest,
+    null
+  );
+
+  if (!latestEvent) return false;
+
+  return (now - latestEvent.getTime()) / DAY_MS > 30;
+}).length;
+
+const activeApplicationCount = activeApplications.length;
+
+const staleAppliedShare =
+  activeApplicationCount > 0
+    ? staleAppliedCount / activeApplicationCount
+    : 0;
+
     const reachedOA = jobs.filter(hasReachedOA).length;
     const reachedInterview =
       jobs.filter(hasReachedInterview).length;
@@ -496,6 +526,9 @@ router.get("/analytics", async (req, res) => {
 
     res.json({
       totalSubmitted: total,
+      activeApplicationCount,
+      staleAppliedCount,
+      staleAppliedShare,
       awaitingResponse,
       onlineAssessment,
       interviewing,

@@ -54,6 +54,9 @@ type JobCategory = {
 
 type Analytics = {
   totalSubmitted: number;
+  activeApplicationCount: number;
+  staleAppliedCount: number;
+  staleAppliedShare: number;
   awaitingResponse: number;
   onlineAssessment: number;
   interviewing: number;
@@ -1115,17 +1118,6 @@ function AnalyticsPage() {
   const historyNotes = insightNotes.filter((note) =>
     /(?:missing|incomplete|skipp?ed|non.monotonic|out.of.order).{0,90}(?:stage|histor|milestone)|(?:stage|histor|milestone).{0,90}(?:missing|incomplete|skipp?ed|non.monotonic|out.of.order)/i.test(note)
   );
-  // Pending means no recorded terminal outcome, not necessarily awaiting an employer reply.
-  // Only flag a large backlog once the overall sample is reasonably substantial.
-  const unresolvedCount = analytics
-    ? Math.max(0, analytics.totalSubmitted - analytics.offers - analytics.rejected)
-    : 0;
-  const unresolvedShare = analytics && analytics.totalSubmitted > 0
-    ? unresolvedCount / analytics.totalSubmitted
-    : 0;
-  const highPendingShare = Boolean(
-    analytics && analytics.totalSubmitted >= 20 && unresolvedShare >= 0.6
-  );
   // Keep methodology notes, but avoid repeating the offer-history observation.
   const methodologyNotes = insightNotes.filter((note) =>
     !/offers? recorded without an interview milestone/i.test(note)
@@ -1140,9 +1132,10 @@ function AnalyticsPage() {
       description: "Assign career fields and roles to include these applications in category comparisons.",
       action: "Classify applications",
     }] : []),
-    ...(highPendingShare ? [{
-      key: "pending", title: `${Math.round(unresolvedShare * 100)}% of applications have no recorded final outcome`,
-      description: `${unresolvedCount} of ${analytics!.totalSubmitted} applications are not marked Offer or Rejected. This can make category outcome comparisons premature. Some may be ghosted rather than genuinely awaiting a response; no rejection is inferred.`,
+    ...(analytics && analytics.staleAppliedCount > 0 ? [{
+      key: "pending",
+      title: `${Math.round(analytics.staleAppliedShare * 100)}% of active applications may need follow-up`,
+      description: `${analytics.staleAppliedCount} of ${analytics.activeApplicationCount} active applications have remained at Applied without progress for more than 30 days. Review these applications and consider marking them Ghosted if appropriate.`,
       action: "Review application progress",
     }] : []),
   ];

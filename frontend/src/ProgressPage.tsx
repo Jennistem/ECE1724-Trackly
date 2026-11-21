@@ -1510,7 +1510,7 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
       <Sidebar currentPage="progress" />
 
       <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
-        <div className="mb-8 flex justify-between gap-4 text-xs text-[#7d8793]">
+      <div className="mb-[32px] flex justify-between gap-4 text-xs leading-[25px] text-[#7d8793]">
           <span>Personal application workspace</span>
 
         </div>
@@ -1559,7 +1559,7 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
           <>
             <div className="mb-6 flex flex-col items-start gap-4 min-[701px]:flex-row min-[701px]:items-center min-[701px]:justify-between [&_h1]:mb-[5px] [&_h1]:text-[26px] [&_h1]:leading-[1.3] [&_h1]:font-semibold [&_h1]:tracking-[-0.6px] [&_h1]:text-[#243040] [&_p]:text-[#808b97]">
               <div>
-              <h1 className="!text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
+              <h1 className="!m-0 !mb-[5px] !text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
   Application Progress
 </h1>
                 <p>
@@ -1777,17 +1777,12 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
 
               {/* Completed applications use Freya's
                   native details/summary pattern. */}
-              <details
-  className="mt-6 border-t border-gray-200 px-3 pt-4 pb-5"
-
->
+<details className="group mt-6 border-t border-[#edf0f3] pb-5">
   <summary
-    className="cursor-pointer px-2 py-3 text-sm leading-[1.6] font-medium text-slate-600"
+    className="relative cursor-pointer list-none py-[17px] pr-[20px] pl-[36px] text-[14px] font-medium text-slate-600 hover:bg-muted group-open:border-b group-open:border-[#edf0f3] [&::-webkit-details-marker]:hidden before:absolute before:top-1/2 before:left-[21px] before:h-[5px] before:w-[4px] before:-translate-y-1/2 before:bg-current before:content-[''] before:[clip-path:polygon(0_0,100%_50%,0_100%)] group-open:before:rotate-90"
   >
     Completed applications
-    <span
-      className="ml-[10px] text-[13px] font-normal text-slate-400"
-    >
+    <span className="ml-[10px] text-[13px] font-normal text-slate-400">
       ({completedJobs.length})
     </span>
   </summary>

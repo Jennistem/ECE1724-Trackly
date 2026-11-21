@@ -1166,7 +1166,7 @@ function AnalyticsPage() {
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 text-sm leading-[1.6] text-[#243040] min-[701px]:grid-cols-[242px_minmax(0,1fr)] [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[#243040] [&_input]:rounded-[5px] [&_input]:border [&_input]:border-[#d7dce2] [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-[#344050]">
+    <div className="grid min-h-screen grid-cols-1 text-sm leading-[1.6] text-[#243040] min-[851px]:grid-cols-[242px_minmax(0,1fr)] [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[#243040] [&_input]:rounded-[5px] [&_input]:border [&_input]:border-[#d7dce2] [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-[#344050]">
       <Sidebar currentPage="analytics" />
 
       <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">

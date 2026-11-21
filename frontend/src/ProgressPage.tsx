@@ -1506,7 +1506,7 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
   }
 
   return (
-    <div className="trackly-shell grid min-h-screen grid-cols-1 text-sm leading-[1.6] min-[701px]:grid-cols-[242px_minmax(0,1fr)]">
+  <div className="trackly-shell grid min-h-screen grid-cols-1 text-sm leading-[1.6] min-[851px]:grid-cols-[242px_minmax(0,1fr)]">
       <Sidebar currentPage="progress" />
 
       <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">

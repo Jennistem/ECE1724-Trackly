@@ -5,6 +5,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme inline {
+  --color-background: #ffffff;
+  --color-foreground: #243040;
+  --color-input: #d7dce2;
+  --color-border: #e0e4e9;
+  --color-ring: #64748b;
+  --color-primary: #354d68;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #eef2f6;
+  --color-secondary-foreground: #344050;
+  --color-muted: #f4f6f8;
+  --color-muted-foreground: #65758a;
+  --color-accent: #f0f3f7;
+  --color-accent-foreground: #344050;
+  --color-destructive: #a12828;
+  --radius-lg: 8px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
+}
 :root {
   --text: #6b6375;
   --text-h: #08060d;

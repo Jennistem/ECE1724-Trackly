@@ -176,7 +176,7 @@ router.put("/:id", async (req, res) => {
     }
 });
 
-// Delete only current user's job
+// Permanently delete a Planned job belonging to the current user.
 router.delete("/:id", async (req, res) => {
     const id = Number(req.params.id);
     const isValidId =
@@ -189,22 +189,46 @@ router.delete("/:id", async (req, res) => {
         return;
     }
 
+    const userId = req.session.userId!;
+
     try {
-        await prisma.jobRecord.delete({
-            where: {
-                id,
-                userId: req.session.userId,
-            },
-        });
+        const result = await prisma.$transaction(async (tx) => {
+            const job = await tx.jobRecord.findUnique({
+                where: { id, userId },
+                select: { stage: true },
+            });
+
+            if (!job) return "not-found";
+            if (job.stage !== "Planned") return "not-planned";
+
+            await tx.stageEvent.deleteMany({ where: { jobId: id } });
+            await tx.stageDefinition.deleteMany({ where: { jobId: id } });
+            await tx.jobRecord.delete({ where: { id, userId, stage: "Planned" } });
+            return "deleted";
+        }, { isolationLevel: "Serializable" });
+
+        if (result === "not-found") {
+            res.status(404).json({ error: "Job not found." });
+            return;
+        }
+
+        if (result === "not-planned") {
+            res.status(409).json({ error: "Return this job to Planned before deleting it." });
+            return;
+        }
 
         res.status(204).end();
     } catch (error) {
-        if (
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2025"
-        ) {
-            res.status(404).json({ error: "Job not found." });
-            return;
+        if (error instanceof Prisma.PrismaClientKnownRequestError) {
+            if (error.code === "P2025") {
+                res.status(404).json({ error: "Job not found." });
+                return;
+            }
+
+            if (error.code === "P2034" || error.code === "P2003") {
+                res.status(409).json({ error: "Could not delete the job. Refresh the list and try again." });
+                return;
+            }
         }
 
         throw error;

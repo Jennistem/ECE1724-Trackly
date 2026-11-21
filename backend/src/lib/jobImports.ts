@@ -2,47 +2,6 @@
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "./prisma";
 import { parseJobCsv, parseJobCsvRow, isDuplicateJob } from "./jobCsv";
-import { getCareerTaxonomy } from "../utils/jobClassifier";
-
-// CSV categories are external labels, not trusted manual role overrides.
-// Preserve recognized roles; use title-based classification for everything else.
-const taxonomy = getCareerTaxonomy();
-const canonicalRoles = new Map(
-    Object.values(taxonomy).flat().map((role) => [role.toLowerCase(), role] as const)
-);
-const legacyRoles: Record<string, string> = {
-    da: "Data Analysis",
-    "data analyst": "Data Analysis",
-    "data analytics": "Data Analysis",
-    ba: "Business Analysis",
-    "business analyst": "Business Analysis",
-    "business analytics": "Business Analysis",
-    ds: "Data Science",
-    "data scientist": "Data Science",
-    "data engineer": "Data Engineering",
-    "software engineer": "Software Engineering",
-    "software developer": "Software Engineering",
-    swe: "Software Engineering",
-    "machine learning engineer": "Machine Learning & AI",
-    "ml engineer": "Machine Learning & AI",
-    "ai engineer": "Machine Learning & AI",
-    "credit risk": "Credit Risk",
-    "risk analyst": "Risk Management",
-    "product manager": "Product Management",
-    accounting: "Accounting",
-    auditing: "Auditing",
-    finance: "Financial Analysis",
-    tech: "Software Engineering",
-    technology: "Software Engineering",
-};
-
-function normalizeImportedCategory(value: string | null | undefined): string | null {
-    const label = value?.trim().toLowerCase();
-    if (!label) return null;
-    const role = legacyRoles[label] ?? label;
-    return canonicalRoles.get(role.toLowerCase()) ?? null;
-}
-
 
 export async function importJobCsv(content: string, userId: number) {
     const { headers, rows } = parseJobCsv(content);
@@ -89,7 +48,6 @@ export async function importJobCsv(content: string, userId: number) {
 
             jobsToCreate.push({
                 ...result.data,
-                category: normalizeImportedCategory(result.data.category),
                 stage: "Planned",
                 userId,
             });

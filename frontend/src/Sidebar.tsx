@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import "./Sidebar.css";
+import { Button } from "@/components/ui/button";
 
 type SidebarProps = {
     currentPage: "jobs" | "progress" | "analytics";
@@ -321,7 +322,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
     return (
         <>
-            <aside className="trackly-app-sidebar">
+            <aside className="trackly-app-sidebar sticky top-0 self-start shrink-0 z-[100] h-dvh">
                 <div>
                     <div className="trackly-app-brand">
                         <img src="/trackly-logo.svg" alt="Trackly" />
@@ -439,7 +440,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                         </span>
 
                         <span
-                            className="trackly-account-name"
+                            className="trackly-account-name flex-1 min-w-0 truncate text-[14px] font-medium"
                             style={{ flex: 1, minWidth: 0 }}
                         >
                             {username || "Account"}
@@ -520,7 +521,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                         </div>
 
                         {accountForm === "avatar" && (
-                            <div className="trackly-account-form">
+                            <div className="trackly-account-form flex flex-col gap-2.5">
                                 <div
                                     style={{
                                         textAlign: "center",
@@ -570,7 +571,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                     }}
                                 />
 
-                                <button
+                                <Button
                                     type="button"
                                     className="trackly-photo-change"
                                     disabled={avatarSaving}
@@ -578,11 +579,11 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                 >
                                     <Upload size={18} />
                                     {avatarSaving ? "Uploading..." : "Change Photo"}
-                                </button>
+                                </Button>
 
                                 {avatarUrl && (
                                     <div className="trackly-photo-secondary-actions">
-                                        <button
+                                        <Button
                                             type="button"
                                             className="trackly-photo-download"
                                             disabled={avatarSaving}
@@ -595,9 +596,9 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                         >
                                             <Download size={17} />
                                             Download
-                                        </button>
+                                        </Button>
 
-                                        <button
+                                        <Button
                                             type="button"
                                             className="trackly-photo-remove"
                                             disabled={avatarSaving}
@@ -605,7 +606,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                         >
                                             <Trash2 size={17} />
                                             Remove
-                                        </button>
+                                        </Button>
                                     </div>
                                 )}
 
@@ -631,7 +632,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         {accountForm === "username" && (
                             <form
-                                className="trackly-account-form"
+                                className="trackly-account-form flex flex-col gap-2.5"
                                 onSubmit={handleChangeUsername}
                             >
                                 <label htmlFor="new-username">
@@ -686,7 +687,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         {accountForm === "password" && (
                             <form
-                                className="trackly-account-form"
+                                className="trackly-account-form flex flex-col gap-2.5"
                                 onSubmit={handleChangePassword}
                             >
                                 <label htmlFor="current-password">

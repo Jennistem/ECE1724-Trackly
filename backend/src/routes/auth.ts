@@ -2,6 +2,13 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import bcrypt from "bcryptjs";
 import multer from "multer";
+import { randomUUID } from "node:crypto";
+import {
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+} from "@aws-sdk/client-s3";
+import { r2, R2_BUCKET_NAME } from "../lib/r2";
 
 const router = Router();
 
@@ -310,9 +317,21 @@ const avatarUpload = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
 });
 
+// Remove an avatar file from Cloudflare R2.
+async function deleteAvatarObject(objectKey: string) {
+  await r2.send(
+    new DeleteObjectCommand({
+      Bucket: R2_BUCKET_NAME,
+      Key: objectKey,
+    })
+  );
+}
+
 // Upload or replace current user's avatar
 router.post("/avatar", (req, res) => {
-  if (!req.session.userId) {
+  const userId = req.session.userId;
+
+  if (!userId) {
     res.status(401).json({ error: "Please log in first." });
     return;
   }
@@ -365,17 +384,83 @@ router.post("/avatar", (req, res) => {
       return;
     }
 
+    const extension =
+      file.mimetype === "image/png"
+        ? ".png"
+        : file.mimetype === "image/jpeg"
+          ? ".jpg"
+          : ".webp";
+
+    // Generate a unique storage key.
+    const avatarKey =
+      `avatars/${userId}/${randomUUID()}${extension}`;
+
+    let uploadedToR2 = false;
+
     try {
-      await prisma.user.update({
-        where: { id: req.session.userId! },
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { avatarKey: true },
+      });
+
+      if (!user) {
+        res.status(401).json({ error: "User not found." });
+        return;
+      }
+
+      // Upload the new avatar to Cloudflare R2.
+      await r2.send(
+        new PutObjectCommand({
+          Bucket: R2_BUCKET_NAME,
+          Key: avatarKey,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+        })
+      );
+
+      uploadedToR2 = true;
+
+      // Save avatar information in PostgreSQL.
+      const updated = await prisma.user.updateMany({
+        where: {
+          id: userId,
+          avatarKey: user.avatarKey,
+        },
         data: {
-          avatarData: new Uint8Array(file.buffer),
+          avatarKey,
           avatarMime: file.mimetype,
         },
       });
 
+      if (updated.count !== 1) {
+        throw new Error("Profile picture changed during upload.");
+      }
+
+      uploadedToR2 = false;
+
+      // Remove the previous avatar from Cloudflare R2.
+      if (user.avatarKey) {
+        try {
+          await deleteAvatarObject(user.avatarKey);
+        } catch (cleanupError) {
+          console.error("Failed to delete old avatar:", cleanupError);
+        }
+      }
+
       res.json({ message: "Profile picture updated successfully!" });
-    } catch {
+
+    } catch (error) {
+      console.error("Failed to save profile picture:", error);
+
+      // Remove the new file if the database operation fails.
+      if (uploadedToR2) {
+        try {
+          await deleteAvatarObject(avatarKey);
+        } catch (cleanupError) {
+          console.error("Failed to clean up avatar:", cleanupError);
+        }
+      }
+
       res.status(500).json({ error: "Failed to save profile picture." });
     }
   });
@@ -391,38 +476,99 @@ router.get("/avatar", async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.session.userId },
-      select: { avatarData: true, avatarMime: true },
+      select: {
+        avatarKey: true,
+        avatarMime: true,
+      },
     });
 
-    if (!user?.avatarData || !user.avatarMime) {
+    if (!user || !user.avatarKey || !user.avatarMime) {
       res.status(404).json({ error: "No profile picture." });
       return;
     }
 
+    // Download the avatar from Cloudflare R2.
+    const result = await r2.send(
+      new GetObjectCommand({
+        Bucket: R2_BUCKET_NAME,
+        Key: user.avatarKey,
+      })
+    );
+
+    if (!result.Body) {
+      res.status(404).json({ error: "No profile picture." });
+      return;
+    }
+
+    const avatarData = Buffer.from(
+      await result.Body.transformToByteArray()
+    );
+
     res.setHeader("Content-Type", user.avatarMime);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
-    res.send(Buffer.from(user.avatarData));
-  } catch {
+    res.send(avatarData);
+
+  } catch (error) {
+    console.error("Failed to load profile picture:", error);
+
     res.status(500).json({ error: "Failed to load profile picture." });
   }
 });
 
 // Remove current user's avatar
 router.delete("/avatar", async (req, res) => {
-  if (!req.session.userId) {
+  const userId = req.session.userId;
+
+  if (!userId) {
     res.status(401).json({ error: "Please log in first." });
     return;
   }
 
   try {
-    await prisma.user.update({
-      where: { id: req.session.userId },
-      data: { avatarData: null, avatarMime: null },
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarKey: true },
     });
 
+    if (!user) {
+      res.status(401).json({ error: "User not found." });
+      return;
+    }
+
+    // Remove avatar information from PostgreSQL.
+    const updated = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        avatarKey: user.avatarKey,
+      },
+      data: {
+        avatarKey: null,
+        avatarMime: null,
+      },
+    });
+
+    if (updated.count !== 1) {
+      res.status(409).json({
+        error: "Profile picture changed. Please try again.",
+      });
+      return;
+    }
+
+    // Remove the avatar from Cloudflare R2.
+    if (user.avatarKey) {
+      try {
+        await deleteAvatarObject(user.avatarKey);
+      } catch (cleanupError) {
+        console.error("Failed to delete avatar file:", cleanupError);
+      }
+    }
+
     res.status(204).end();
-  } catch {
+
+  } catch (error) {
+    console.error("Failed to remove profile picture:", error);
+
     res.status(500).json({ error: "Failed to remove profile picture." });
   }
 });

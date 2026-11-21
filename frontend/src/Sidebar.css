@@ -79,8 +79,14 @@
     flex-direction: column;
     justify-content: flex-start;
     height: 100vh;
+    height: 100dvh;
     min-height: 0;
     box-sizing: border-box;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    flex-shrink: 0;
+    z-index: 100;
 }
 
 .trackly-app-sidebar > div:first-child {

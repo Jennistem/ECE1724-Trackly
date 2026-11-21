@@ -436,7 +436,7 @@ function ProgressPage() {
 
   function closeDetails() {
     if (navigation.fromJobs) {
-      window.location.assign("/");
+      window.location.assign("/jobs");
       return;
     }
 

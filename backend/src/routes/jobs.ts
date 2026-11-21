@@ -1,4 +1,3 @@
-
 import { Router, text } from "express";
 import { CsvError } from "csv-parse";
 import { prisma } from "../lib/prisma";
@@ -6,6 +5,9 @@ import { Prisma } from "../generated/prisma/client";
 import { parseJobInput } from "../lib/jobInput";
 import { CsvImportError } from "../lib/jobCsv";
 import { importJobCsv } from "../lib/jobImports";
+
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { r2, R2_BUCKET_NAME } from "../lib/r2";
 
 const router = Router();
 
@@ -190,6 +192,37 @@ router.delete("/:id", async (req, res) => {
     }
 
     try {
+        // Check job ownership and get all attachment keys.
+        const job = await prisma.jobRecord.findFirst({
+            where: {
+                id,
+                userId: req.session.userId,
+            },
+            select: {
+                attachments: {
+                    select: {
+                        objectKey: true,
+                    },
+                },
+            },
+        });
+
+        if (!job) {
+            res.status(404).json({ error: "Job not found." });
+            return;
+        }
+
+        // Delete all attachments from Cloudflare R2.
+        for (const attachment of job.attachments) {
+            await r2.send(
+                new DeleteObjectCommand({
+                    Bucket: R2_BUCKET_NAME,
+                    Key: attachment.objectKey,
+                })
+            );
+        }
+
+        // Delete the job and related database records.
         await prisma.jobRecord.delete({
             where: {
                 id,
@@ -207,7 +240,10 @@ router.delete("/:id", async (req, res) => {
             return;
         }
 
-        throw error;
+        console.error("Failed to delete job:", error);
+        res.status(500).json({
+            error: "Failed to delete job. Please try again.",
+        });
     }
 });
 

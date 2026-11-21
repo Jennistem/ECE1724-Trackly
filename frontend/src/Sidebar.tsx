@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
@@ -21,15 +22,12 @@ type AccountForm = "username" | "password" | "avatar" | null;
 export default function Sidebar({ currentPage }: SidebarProps) {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-
     const detailJobId = Number(searchParams.get("jobId"));
-
     const openedFromJobList =
         currentPage === "progress" &&
         searchParams.get("from") === "jobs" &&
         Number.isSafeInteger(detailJobId) &&
         detailJobId > 0;
-
     const activePage = openedFromJobList ? "jobs" : currentPage;
     const [username, setUsername] = useState("");
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -37,6 +35,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
     const [avatarSaving, setAvatarSaving] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
     const [accountForm, setAccountForm] = useState<AccountForm>(null);
@@ -339,7 +338,17 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                         <small>Application Tracker</small>
                     </div>
 
-                    <nav aria-label="Trackly navigation">
+                    <button
+                        type="button"
+                        className="trackly-mobile-menu-button"
+                        aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
+                        aria-expanded={mobileNavOpen}
+                        aria-controls="trackly-navigation"
+                        onClick={() => setMobileNavOpen((open) => !open)}
+                    >
+                        {mobileNavOpen ? "✕" : "☰"}
+                    </button>
+                    <nav id="trackly-navigation" className={mobileNavOpen ? "trackly-nav-open" : ""} aria-label="Trackly navigation">
                         <a
                             href="/jobs"
                             aria-current={activePage === "jobs" ? "page" : undefined}

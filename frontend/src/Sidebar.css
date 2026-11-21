@@ -407,3 +407,75 @@
     opacity: 0.55;
     cursor: not-allowed;
 }
+
+/* Compact navigation on tablets and phones; desktop styles above are unchanged. */
+.trackly-mobile-menu-button { display: none; }
+
+@media (max-width: 850px) {
+    .trackly-app-sidebar {
+        width: 100%;
+        height: auto !important;
+        min-height: 0;
+        padding: 10px 14px;
+        border-right: 0;
+        border-bottom: 1px solid #C4CDD6;
+        position: relative;
+        top: auto;
+        align-self: stretch;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .trackly-app-sidebar > div:first-child { display: contents; }
+    .trackly-app-brand {
+        order: 1;
+        flex: 1 1 90px;
+        min-width: 0;
+        padding: 0;
+        margin: 0;
+    }
+    .trackly-app-brand img { width: 115px; }
+    .trackly-app-brand small { display: none; }
+    .trackly-mobile-menu-button {
+        order: 2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border: 1px solid #C4CDD6;
+        border-radius: 7px;
+        background: white;
+        color: #354D68;
+        font-size: 23px;
+        cursor: pointer;
+    }
+    .trackly-app-sidebar .trackly-account {
+        order: 3;
+        flex: 0 0 auto;
+        margin: 0;
+    }
+    .trackly-app-sidebar .trackly-account-trigger { padding: 2px; gap: 4px !important; }
+    .trackly-app-sidebar .trackly-account-name { display: none; }
+    .trackly-app-sidebar .trackly-account-avatar { width: 32px; height: 32px; }
+    .trackly-app-sidebar nav {
+        order: 4;
+        display: none;
+        flex: 1 0 100%;
+        width: 100%;
+        padding: 8px 0 2px;
+    }
+    .trackly-app-sidebar nav.trackly-nav-open { display: grid; }
+    .trackly-app-sidebar .trackly-account-menu {
+        position: absolute;
+        bottom: auto;
+        top: calc(100% + 8px);
+        right: 0;
+        left: auto;
+        width: min(230px, calc(100vw - 24px));
+        z-index: 300;
+    }
+}

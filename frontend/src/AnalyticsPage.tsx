@@ -151,23 +151,145 @@ function evidenceMessage(count: number): string {
   return "Developing sample";
 }
 
-const buttonStyle = {
-  border: "1px solid #dfe3ed",
-  borderRadius: 9,
-  padding: "9px 14px",
-  background: "#ffffff",
-  color: "#475569",
-  fontWeight: 600,
-  cursor: "pointer",
-  fontSize: 13,
-} as const;
+const chartWidthClasses = [
+  "min-w-[560px]",
+  "min-w-[560px]",
+  "min-w-[560px]",
+  "min-w-[560px]",
+  "min-w-[560px]",
+  "min-w-[625px]",
+  "min-w-[750px]",
+  "min-w-[875px]",
+  "min-w-[1000px]",
+  "min-w-[1125px]",
+  "min-w-[1250px]",
+  "min-w-[1375px]",
+  "min-w-[1500px]",
+  "min-w-[1625px]",
+  "min-w-[1750px]",
+  "min-w-[1875px]",
+  "min-w-[2000px]",
+  "min-w-[2125px]",
+  "min-w-[2250px]",
+  "min-w-[2375px]",
+  "min-w-[2500px]",
+  "min-w-[2625px]",
+  "min-w-[2750px]",
+  "min-w-[2875px]",
+  "min-w-[3000px]",
+  "min-w-[3125px]",
+  "min-w-[3250px]",
+  "min-w-[3375px]",
+  "min-w-[3500px]",
+  "min-w-[3625px]",
+  "min-w-[3750px]",
+  "min-w-[3875px]",
+  "min-w-[4000px]",
+  "min-w-[4125px]",
+  "min-w-[4250px]",
+  "min-w-[4375px]",
+  "min-w-[4500px]",
+  "min-w-[4625px]",
+  "min-w-[4750px]",
+  "min-w-[4875px]",
+  "min-w-[5000px]",
+  "min-w-[5125px]",
+  "min-w-[5250px]",
+  "min-w-[5375px]",
+  "min-w-[5500px]",
+  "min-w-[5625px]",
+  "min-w-[5750px]",
+  "min-w-[5875px]",
+  "min-w-[6000px]",
+  "min-w-[6125px]",
+  "min-w-[6250px]",
+  "min-w-[6375px]",
+  "min-w-[6500px]",
+  "min-w-[6625px]",
+  "min-w-[6750px]",
+  "min-w-[6875px]",
+  "min-w-[7000px]",
+  "min-w-[7125px]",
+  "min-w-[7250px]",
+  "min-w-[7375px]",
+  "min-w-[7500px]",
+  "min-w-[7625px]",
+  "min-w-[7750px]",
+  "min-w-[7875px]",
+  "min-w-[8000px]",
+  "min-w-[8125px]",
+  "min-w-[8250px]",
+  "min-w-[8375px]",
+  "min-w-[8500px]",
+  "min-w-[8625px]",
+  "min-w-[8750px]",
+  "min-w-[8875px]",
+  "min-w-[9000px]",
+  "min-w-[9125px]",
+  "min-w-[9250px]",
+  "min-w-[9375px]",
+  "min-w-[9500px]",
+  "min-w-[9625px]",
+  "min-w-[9750px]",
+  "min-w-[9875px]",
+  "min-w-[10000px]",
+  "min-w-[10125px]",
+  "min-w-[10250px]",
+  "min-w-[10375px]",
+  "min-w-[10500px]",
+  "min-w-[10625px]",
+  "min-w-[10750px]",
+  "min-w-[10875px]",
+  "min-w-[11000px]",
+  "min-w-[11125px]",
+  "min-w-[11250px]",
+  "min-w-[11375px]",
+  "min-w-[11500px]",
+  "min-w-[11625px]",
+  "min-w-[11750px]",
+  "min-w-[11875px]",
+  "min-w-[12000px]",
+  "min-w-[12125px]",
+  "min-w-[12250px]",
+  "min-w-[12375px]",
+  "min-w-[12500px]"
+];
 
-const primaryButtonStyle = {
-  ...buttonStyle,
-  background: "#7565d9",
-  color: "#ffffff",
-  borderColor: "#7565d9",
+const buttonClasses = "rounded-[9px] border border-[#dfe3ed] bg-white px-[14px] py-[9px] text-[13px] font-semibold text-[#475569] cursor-pointer";
+const toggleButtonClasses = "rounded-[9px] border px-[14px] py-[9px] text-[13px] font-semibold cursor-pointer";
+const primaryButtonClasses = "rounded-[9px] border border-[#7565d9] bg-[#7565d9] px-[14px] py-[9px] text-[13px] font-semibold text-white cursor-pointer";
+
+type TooltipEntry = { name?: string; value?: number | string; color?: string };
+type ChartTooltipProps = {
+  active?: boolean;
+  payload?: readonly TooltipEntry[];
+  label?: string | number;
 };
+
+function StatusTooltip({ active, payload }: ChartTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const entry = payload[0];
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+      <p className="font-medium text-slate-700">{entry.name}</p>
+      <p className="text-slate-600">{Number(entry.value)} applications</p>
+    </div>
+  );
+}
+
+function OutcomeTooltip({ active, payload, label }: ChartTooltipProps) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
+      <p className="mb-1 font-medium text-slate-700">{String(label ?? "")}</p>
+      {payload.map((entry, index) => (
+        <p key={`${entry.name ?? "value"}-${index}`} className="text-slate-600">
+          {String(entry.name)} : {Number(entry.value).toFixed(1)}%
+        </p>
+      ))}
+    </div>
+  );
+}
 
 // ========================================
 // APPLICATION STATUS DONUT
@@ -183,26 +305,31 @@ function ApplicationStatusDonut({
       name: "Awaiting response",
       value: analytics.awaitingResponse,
       color: COLORS.awaiting,
+      swatchClass: "bg-[#60a5fa]",
     },
     {
       name: "Online assessment",
       value: analytics.onlineAssessment,
       color: COLORS.assessment,
+      swatchClass: "bg-[#a78bfa]",
     },
     {
       name: "Interviewing",
       value: analytics.interviewing,
       color: COLORS.interviewing,
+      swatchClass: "bg-[#6366f1]",
     },
     {
       name: "Offer",
       value: analytics.offers,
       color: COLORS.offer,
+      swatchClass: "bg-[#34b399]",
     },
     {
       name: "Rejected",
       value: analytics.rejected,
       color: COLORS.rejected,
+      swatchClass: "bg-[#f28b91]",
     },
   ];
 
@@ -221,6 +348,7 @@ function ApplicationStatusDonut({
       name: "Other active / custom stages",
       value: other,
       color: COLORS.other,
+      swatchClass: "bg-[#94a3b8]",
     });
   }
 
@@ -230,7 +358,7 @@ function ApplicationStatusDonut({
 
   if (analytics.totalSubmitted === 0) {
     return (
-      <p className="trackly-muted" style={{ marginTop: 20 }}>
+      <p className="text-xs text-[#808b97] mt-5" >
         Add applications to see your current status distribution.
       </p>
     );
@@ -238,21 +366,10 @@ function ApplicationStatusDonut({
 
   return (
     <div
-      style={{
-        display: "grid",
-        gridTemplateColumns:
-          "repeat(auto-fit, minmax(260px, 1fr))",
-        alignItems: "center",
-        gap: 32,
-        marginTop: 20,
-      }}
+      className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-center gap-8"
     >
       <div
-        style={{
-          width: "100%",
-          height: 320,
-          position: "relative",
-        }}
+        className="relative h-[320px] w-full"
       >
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -275,99 +392,51 @@ function ApplicationStatusDonut({
               ))}
             </Pie>
 
-            <Tooltip
-              formatter={(value, name) => [
-                `${Number(value)} applications`,
-                String(name),
-              ]}
-              contentStyle={{
-                borderRadius: 12,
-                border: "1px solid #e5e7eb",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
-              }}
-            />
+            <Tooltip content={<StatusTooltip />} />
           </PieChart>
         </ResponsiveContainer>
 
         <div
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            textAlign: "center",
-            pointerEvents: "none",
-          }}
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center"
         >
           <div
-            style={{
-              fontSize: 38,
-              fontWeight: 750,
-              color: "#25324b",
-              lineHeight: 1.2,
-            }}
+            className="text-[38px] font-[750] leading-[1.2] text-[#25324b]"
           >
             {analytics.totalSubmitted}
           </div>
 
           <div
-            style={{
-              fontSize: 12,
-              color: "#64748b",
-              marginTop: 4,
-            }}
+            className="mt-1 text-xs text-[#64748b]"
           >
             Applications
           </div>
         </div>
       </div>
 
-      <div style={{ display: "grid", gap: 17 }}>
+      <div className="grid gap-[17px]">
         {data.map((status) => (
           <div
             key={status.name}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-            }}
+            className="flex items-center gap-3"
           >
             <span
-              style={{
-                width: 13,
-                height: 13,
-                borderRadius: 4,
-                background: status.color,
-                flexShrink: 0,
-              }}
+              className={`size-[13px] shrink-0 rounded-[4px] ${status.swatchClass}`}
             />
 
             <span
-              style={{
-                flex: 1,
-                fontSize: 14,
-                color: "#475569",
-              }}
+              className="flex-1 text-sm text-[#475569]"
             >
               {status.name}
             </span>
 
             <strong
-              style={{
-                fontSize: 15,
-                color: "#25324b",
-              }}
+              className="text-[15px] text-[#25324b]"
             >
               {status.value}
             </strong>
 
             <span
-              style={{
-                fontSize: 12,
-                color: "#64748b",
-                minWidth: 52,
-                textAlign: "right",
-              }}
+              className="min-w-[52px] text-right text-xs text-[#64748b]"
             >
               {percentage(
                 status.value / analytics.totalSubmitted
@@ -405,28 +474,21 @@ function OutcomeChart({
 
   if (data.length === 0) {
     return (
-      <p className="trackly-muted">
+      <p className="text-xs text-[#808b97]">
         Add applications to see category comparisons.
       </p>
     );
   }
 
-  const chartWidth = Math.max(560, data.length * 125);
+  const chartWidthClass = chartWidthClasses[Math.min(data.length, chartWidthClasses.length - 1)];
 
   return (
     <>
       <div
-        style={{
-          overflowX: "auto",
-          width: "100%",
-          marginTop: 20,
-        }}
+        className="mt-5 w-full overflow-x-auto"
       >
         <div
-          style={{
-            minWidth: chartWidth,
-            height: 380,
-          }}
+          className={chartWidthClass + " h-[380px]"}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -470,18 +532,7 @@ function OutcomeChart({
                 width={48}
               />
 
-              <Tooltip
-                formatter={(value, name) => [
-                  `${Number(value).toFixed(1)}%`,
-                  String(name),
-                ]}
-                labelFormatter={(label) => String(label)}
-                contentStyle={{
-                  borderRadius: 12,
-                  border: "1px solid #e5e7eb",
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
-                }}
-              />
+              <Tooltip content={<OutcomeTooltip />} />
 
               <Legend verticalAlign="top" height={40} />
 
@@ -506,39 +557,24 @@ function OutcomeChart({
       </div>
 
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: 12,
-          marginTop: 12,
-        }}
+        className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3"
       >
         {data.map((item) => (
           <div
             key={item.name}
-            style={{
-              padding: "12px 14px",
-              background: "#f8f9fc",
-              border: "1px solid #eceef4",
-              borderRadius: 12,
-            }}
+            className="rounded-xl border border-[#eceef4] bg-[#f8f9fc] px-[14px] py-3"
           >
-            <strong style={{ fontSize: 13 }}>
+            <strong className="text-[13px]">
               {item.name}
             </strong>
 
             <div
-              style={{
-                fontSize: 13,
-                marginTop: 6,
-                color: "#475569",
-              }}
+              className="mt-[6px] text-[13px] text-[#475569]"
             >
               {item.count} / {item.total} recorded
             </div>
 
-            <small style={{ color: "#64748b" }}>
+            <small className="text-[#64748b]">
               {evidenceMessage(item.total)}
             </small>
           </div>
@@ -585,8 +621,8 @@ function RecruitmentFunnel({
   if (total === 0) {
     return (
       <p
-        className="trackly-muted"
-        style={{ marginTop: 20 }}
+        className="text-xs text-[#808b97] mt-5"
+        
       >
         Add submitted applications to see your recruitment funnel.
       </p>
@@ -620,25 +656,15 @@ function RecruitmentFunnel({
   );
 
   return (
-    <div style={{ marginTop: 24 }}>
+    <div className="mt-6">
       <div
-        style={{
-          width: "100%",
-          overflowX: "auto",
-        }}
+        className="w-full overflow-x-auto"
       >
         <svg
           viewBox="0 0 780 425"
           role="img"
           aria-label="Data-proportional recruitment funnel"
-          style={{
-            display: "block",
-            width: "100%",
-            minWidth: 520,
-            maxWidth: 850,
-            margin: "0 auto",
-            overflow: "visible",
-          }}
+          className="mx-auto block w-full min-w-[520px] max-w-[850px] overflow-visible"
         >
           <defs>
             <filter
@@ -758,15 +784,8 @@ function RecruitmentFunnel({
       </div>
 
       <p
-        className="trackly-muted"
-        style={{
-          marginTop: 16,
-          lineHeight: 1.7,
-          textAlign: "center",
-          maxWidth: 760,
-          marginLeft: "auto",
-          marginRight: "auto",
-        }}
+        className="text-xs text-[#808b97] mx-auto mt-4 max-w-[760px] text-center leading-[1.7]"
+        
       >
         Funnel widths at each stage's midpoint are
         proportional to the number of applications
@@ -776,13 +795,8 @@ function RecruitmentFunnel({
 
       {hasNonMonotonicCounts && (
         <p
-          className="trackly-muted"
-          style={{
-            marginTop: 8,
-            fontSize: 12,
-            lineHeight: 1.6,
-            textAlign: "center",
-          }}
+          className="text-xs text-[#808b97] mt-2 text-center text-xs leading-[1.6]"
+          
         >
           Some later milestones have higher recorded
           counts than earlier ones. This may reflect
@@ -827,20 +841,20 @@ function CompactRolePicker({
   );
 
   return (
-    <div ref={containerRef} style={{ position: "relative", flex: "1 1 230px", minWidth: 0 }}>
+    <div ref={containerRef} className="relative min-w-0 flex-[1_1_230px]">
       <button
         type="button"
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => { setOpen((previous) => !previous); setQuery(""); }}
-        style={{ ...buttonStyle, width: "100%", textAlign: "left", display: "flex", justifyContent: "space-between", gap: 12 }}
+        className="rounded-[9px] border border-[#dfe3ed] bg-white px-[14px] py-[9px] text-[13px] font-semibold text-[#475569] cursor-pointer flex w-full justify-between gap-3 text-left"
       >
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
+        <span className="truncate">{value}</span>
         <span aria-hidden="true">▾</span>
       </button>
       {open && !disabled && (
-        <div style={{ position: "absolute", top: "calc(100% + 5px)", left: 0, width: "100%", minWidth: 230, zIndex: 30, background: "#fff", border: "1px solid #dfe3ed", borderRadius: 10, boxShadow: "0 12px 30px rgba(25,35,60,.16)", padding: 7, boxSizing: "border-box" }}>
+        <div className="absolute top-[calc(100%+5px)] left-0 z-30 w-full min-w-[230px] box-border rounded-[10px] border border-[#dfe3ed] bg-white p-[7px] shadow-[0_12px_30px_rgba(25,35,60,0.16)]">
           <input
             autoFocus
             aria-label="Search available roles"
@@ -848,19 +862,19 @@ function CompactRolePicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
-            style={{ width: "100%", boxSizing: "border-box", padding: "9px", border: "1px solid #e2e8f0", borderRadius: 7, marginBottom: 6 }}
+            className="mb-[6px] box-border w-full rounded-[7px] border border-slate-200 p-[9px]"
           />
-          <div role="listbox" aria-label="Job roles" style={{ maxHeight: 210, overflowY: "auto", overscrollBehavior: "contain" }}>
+          <div role="listbox" aria-label="Job roles" className="max-h-[210px] overscroll-contain overflow-y-auto">
             {filtered.map(({ field, role }) => (
               <button key={`${field}:${role}`} type="button" role="option" aria-selected={value === role}
                 onClick={() => { onChange(role); setOpen(false); }}
-                style={{ width: "100%", display: "block", textAlign: "left", border: 0, borderRadius: 6, padding: "9px 10px", background: value === role ? "#eeeaff" : "transparent", cursor: "pointer", color: "#334155" }}
+                className={`block w-full cursor-pointer rounded-md border-0 px-[10px] py-[9px] text-left text-slate-700 ${value === role ? "bg-[#eeeaff]" : "bg-transparent"}`}
               >
-                <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>{role}</span>
-                <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>{field}</span>
+                <span className="block text-[13px] font-semibold">{role}</span>
+                <span className="block text-[11px] text-[#64748b]">{field}</span>
               </button>
             ))}
-            {filtered.length === 0 && <p className="trackly-muted" style={{ padding: 8 }}>No matching roles</p>}
+            {filtered.length === 0 && <p className="text-xs text-[#808b97] p-2" >No matching roles</p>}
           </div>
         </div>
       )}
@@ -963,25 +977,25 @@ function ManageJobCategories({
   }
 
   return (
-    <div style={{ marginTop: 18, padding: 20, background: "#f8f9fd", border: "1px solid #e5e7f0", borderRadius: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <h3 style={{ margin: 0, fontSize: 16, color: "#25324b" }}>Manage job classifications</h3>
-        <button type="button" style={buttonStyle}
+    <div className="mt-[18px] rounded-[14px] border border-[#e5e7f0] bg-[#f8f9fd] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="m-0 text-base text-[#25324b]">Manage job classifications</h3>
+        <button type="button" className={buttonClasses}
           disabled={busyId !== null || resettingAll}
           onClick={() => void resetAllToAuto()}>
           {resettingAll ? "Resetting..." : "↻ Reset All to Auto"}
         </button>
       </div>
-      <p className="trackly-muted" style={{ fontSize: 12, marginTop: 6 }}>
+      <p className="text-xs text-[#808b97] mt-[6px] text-xs" >
         Each application is listed separately, including its company. Changes affect only the selected application.
       </p>
-      {unclassifiedOnly && <p style={{ fontSize: 12, color: "#b42318", marginTop: 10 }}>Showing only unclassified applications. <button type="button" style={buttonStyle} onClick={onShowAllCategories}>Show all categories</button></p>}
+      {unclassifiedOnly && <p className="mt-[10px] text-xs text-[#b42318]">Showing only unclassified applications. <button type="button" className={buttonClasses} onClick={onShowAllCategories}>Show all categories</button></p>}
       <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setShowAll(false); }}
         placeholder="Search job titles, companies, or categories..." aria-label="Search applications"
-        style={{ width: "100%", maxWidth: 460, padding: "11px 14px", borderRadius: 10, border: "1px solid #dfe3ed", boxSizing: "border-box", marginTop: 8 }} />
-      {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
-      {message && <p role="status" style={{ color: "#23805e", fontSize: 13 }}>{message}</p>}
-      <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+        className="mt-2 box-border w-full max-w-[460px] rounded-[10px] border border-[#dfe3ed] px-[14px] py-[11px]" />
+      {error && <p role="alert" className="text-[13px] text-[#b42318]">{error}</p>}
+      {message && <p role="status" className="text-[13px] text-[#23805e]">{message}</p>}
+      <div className="mt-4 grid gap-[10px]">
         {visible.map((job) => {
           const draft = drafts[job.id];
           const resetting = hasDraft(job.id) && draft === null;
@@ -989,38 +1003,38 @@ function ManageJobCategories({
           const changed = resetting ? job.savedCategory !== null : selected !== job.role || job.savedCategory === null && hasDraft(job.id);
           const busy = busyId !== null || resettingAll;
           return (
-            <div key={job.id} style={{ padding: "15px 16px", border: "1px solid #e8eaf2", background: "#fff", borderRadius: 11 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            <div key={job.id} className="rounded-[11px] border border-[#e8eaf2] bg-white px-4 py-[15px]">
+              <div className="mb-3 flex flex-wrap justify-between gap-2">
                 <div>
-                  <strong style={{ fontSize: 14, color: "#25324b" }}>{job.title}</strong>
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>{job.company} · Application #{job.id}</div>
-                  <div style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>{job.field} / {job.role}</div>
+                  <strong className="text-sm text-[#25324b]">{job.title}</strong>
+                  <div className="mt-1 text-xs text-[#475569]">{job.company} · Application #{job.id}</div>
+                  <div className="mt-1 text-xs text-[#64748b]">{job.field} / {job.role}</div>
                 </div>
-                {job.source === "manual" && <span style={{ fontSize: 11, color: "#6755c5" }}>Manual override</span>}
+                {job.source === "manual" && <span className="text-[11px] text-[#6755c5]">Manual override</span>}
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+              <div className="flex flex-wrap items-center gap-[10px]">
                 <CompactRolePicker value={selected} options={options} disabled={busy}
                   onChange={(role) => setDrafts((previous) => ({ ...previous, [job.id]: role }))} />
-                <button type="button" style={{ ...primaryButtonStyle, opacity: !changed || busy ? .5 : 1 }}
+                <button type="button" className={`${primaryButtonClasses} disabled:opacity-50`}
                   disabled={!changed || busy} onClick={() => void save(job, resetting ? null : selected)}>
                   {busyId === job.id ? "Saving..." : "Save"}
                 </button>
-                <button type="button" style={buttonStyle} disabled={busy || job.savedCategory === null}
+                <button type="button" className={buttonClasses} disabled={busy || job.savedCategory === null}
                   onClick={() => setDrafts((previous) => ({ ...previous, [job.id]: null }))}>Reset to Auto</button>
               </div>
-              {resetting && <p style={{ fontSize: 12, color: "#475569", marginBottom: 0 }} role="status">Automatic preview: <strong>{job.autoField} → {job.autoRole}</strong>. This is the category that will apply if you save. No changes have been saved.</p>}
-              {changed && <p style={{ fontSize: 12, color: "#7565d9", marginBottom: 0 }}>{resetting ? "Pending reset — review the automatic preview above, then Save or Cancel." : "Unsaved change — click Save to apply."} <button type="button" style={buttonStyle} onClick={() => setDrafts((previous) => { const next = { ...previous }; delete next[job.id]; return next; })}>Cancel</button></p>}
+              {resetting && <p className="mb-0 text-xs text-[#475569]" role="status">Automatic preview: <strong>{job.autoField} → {job.autoRole}</strong>. This is the category that will apply if you save. No changes have been saved.</p>}
+              {changed && <p className="mb-0 text-xs text-[#7565d9]">{resetting ? "Pending reset — review the automatic preview above, then Save or Cancel." : "Unsaved change — click Save to apply."} <button type="button" className={buttonClasses} onClick={() => setDrafts((previous) => { const next = { ...previous }; delete next[job.id]; return next; })}>Cancel</button></p>}
             </div>
           );
         })}
       </div>
-      {filtered.length === 0 && <p className="trackly-muted">No matching applications.</p>}
+      {filtered.length === 0 && <p className="text-xs text-[#808b97]">No matching applications.</p>}
       {filtered.length > 10 && (
-        <button type="button" style={{ ...buttonStyle, marginTop: 16 }} onClick={() => setShowAll((value) => !value)}>
+        <button type="button" className="rounded-[9px] border border-[#dfe3ed] bg-white px-[14px] py-[9px] text-[13px] font-semibold text-[#475569] cursor-pointer mt-4" onClick={() => setShowAll((value) => !value)}>
           {showAll ? "Show fewer" : `Show all ${filtered.length} applications`}
         </button>
       )}
-      <p className="trackly-muted" style={{ fontSize: 12, marginTop: 16, lineHeight: 1.6 }}>
+      <p className="text-xs text-[#808b97] mt-4 text-xs leading-[1.6]" >
         Manual corrections take precedence over automatic detection. Reset to Auto removes the saved override only after you click Save.
       </p>
     </div>
@@ -1152,11 +1166,11 @@ function AnalyticsPage() {
   }
 
   return (
-    <div className="trackly-shell">
+    <div className="grid min-h-screen grid-cols-1 text-sm leading-[1.6] text-[#243040] min-[701px]:grid-cols-[242px_minmax(0,1fr)] [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[#243040] [&_input]:rounded-[5px] [&_input]:border [&_input]:border-[#d7dce2] [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-[#344050]">
       <Sidebar currentPage="analytics" />
 
-      <main className="trackly-main min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
-        <div className="trackly-topline">
+      <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
+        <div className="mb-8 flex justify-between gap-4 text-xs text-[#7d8793]">
           <span>
             Personal application workspace
           </span>
@@ -1167,14 +1181,14 @@ function AnalyticsPage() {
         {showBackToProgress && (
           <button
             type="button"
-            className="trackly-back"
+            className="cursor-pointer border-0 bg-transparent p-0 text-left text-[#355b80] hover:underline"
             onClick={() => window.location.assign("/progress")}
           >
             ← Back to Application Progress
           </button>
         )}
 
-        <div className="trackly-heading">
+        <div className="mb-6 flex flex-col items-start justify-between gap-4 min-[701px]:flex-row min-[701px]:items-center [&_h1]:mb-[5px] [&_p]:m-0 [&_p]:text-[#808b97]">
           <div>
           <h1 className="!text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
   Outcome Analytics
@@ -1189,13 +1203,13 @@ function AnalyticsPage() {
         </div>
 
         {loading && (
-          <div className="trackly-notice">
+          <div className="mb-4 rounded-md border border-[#d5e5da] bg-[#edf5ef] px-[14px] py-[10px] text-[#50745f]">
             Loading analytics...
           </div>
         )}
 
         {error && (
-          <div className="trackly-notice">
+          <div className="mb-4 rounded-md border border-[#d5e5da] bg-[#edf5ef] px-[14px] py-[10px] text-[#50745f]">
             {error}
           </div>
         )}
@@ -1203,33 +1217,33 @@ function AnalyticsPage() {
         {!loading && !error && analytics && (
           <>
             {qualityIssues.length > 0 && (
-              <section className="trackly-analytics" style={{ border: "1px solid #fecaca", borderLeft: "4px solid #dc2626", background: "#fffafa" }}>
+              <section className="mb-5 rounded-lg border border-[#fecaca] border-l-4 border-l-[#dc2626] bg-[#fffafa] p-[22px]" >
                 <button type="button" aria-expanded={qualityOpen} aria-controls="trackly-quality-details"
                   onClick={() => setQualityOpen((open) => !open)}
-                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", background: "transparent", border: 0, cursor: "pointer", padding: "4px 0" }}>
-                  <span aria-hidden="true" style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: "#fee2e2", color: "#b91c1c", fontWeight: 800, flexShrink: 0 }}>!</span>
-                  <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#991b1b" }}>Data quality issues &amp; recommended actions <span style={{ fontSize: 12, fontWeight: 600, color: "#b91c1c" }}>({qualityIssues.length})</span></span>
-                  <span style={{ color: "#991b1b", fontSize: 13, whiteSpace: "nowrap" }}>{qualityOpen ? "Hide details ▲" : "Review issues ▼"}</span>
+                  className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent py-1 text-left">
+                  <span aria-hidden="true" className="inline-grid size-[26px] shrink-0 place-items-center rounded-full bg-[#fee2e2] font-extrabold text-[#b91c1c]">!</span>
+                  <span className="flex-1 text-base font-bold text-[#991b1b]">Data quality issues &amp; recommended actions <span className="text-xs font-semibold text-[#b91c1c]">({qualityIssues.length})</span></span>
+                  <span className="whitespace-nowrap text-[13px] text-[#991b1b]">{qualityOpen ? "Hide details ▲" : "Review issues ▼"}</span>
                 </button>
                 {qualityOpen && (
-                  <div id="trackly-quality-details" style={{ marginTop: 16, display: "grid", gap: 12 }}>
+                  <div id="trackly-quality-details" className="mt-4 grid gap-3">
                     {qualityIssues.map((issue) => (
-                      <div key={issue.key} style={{ background: "#fff", border: "1px solid #fee2e2", borderRadius: 10, padding: "14px 16px" }}>
-                        <strong style={{ color: "#7f1d1d", fontSize: 14 }}>{issue.title}</strong>
-                        <p style={{ margin: "6px 0 10px", fontSize: 13, lineHeight: 1.6, color: "#475569" }}>{issue.description}</p>
-                        <button type="button" onClick={() => openQualityAction(issue.key)} style={{ ...buttonStyle, color: "#6755c5", borderColor: "#ddd6fe", padding: "7px 11px" }}>{issue.action} →</button>
+                      <div key={issue.key} className="rounded-[10px] border border-[#fee2e2] bg-white px-4 py-[14px]">
+                        <strong className="text-sm text-[#7f1d1d]">{issue.title}</strong>
+                        <p className="mt-[6px] mb-[10px] text-[13px] leading-[1.6] text-[#475569]">{issue.description}</p>
+                        <button type="button" onClick={() => openQualityAction(issue.key)} className="rounded-[9px] border border-[#dfe3ed] bg-white px-[14px] py-[9px] text-[13px] font-semibold text-[#475569] cursor-pointer border-[#ddd6fe] px-[11px] py-[7px] text-[#6755c5]">{issue.action} →</button>
                       </div>
                     ))}
                   </div>
                 )}
               </section>
             )}
-            <section className="trackly-analytics">
+            <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
               <h2>
                 Application status distribution
               </h2>
 
-              <p className="trackly-muted">
+              <p className="text-xs text-[#808b97]">
                 A breakdown of where your tracked
                 applications currently stand.
                 Each application is counted once.
@@ -1240,30 +1254,24 @@ function AnalyticsPage() {
               />
             </section>
 
-            <section className="trackly-analytics">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                <h2 style={{ margin: 0 }}>Category analysis</h2>
-                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#475569", cursor: "pointer" }}>
+            <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="m-0">Category analysis</h2>
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#475569]">
                   <input type="checkbox" checked={showCategoryAnalysis} onChange={(event) => setShowCategoryAnalysis(event.target.checked)} />
                   Show category analysis
                 </label>
               </div>
               {showCategoryAnalysis && <>
               <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                  gap: 16,
-                  flexWrap: "wrap",
-                }}
+                className="flex flex-wrap items-start justify-between gap-4"
               >
-                <div style={{ flex: "1 1 300px" }}>
+                <div className="flex-[1_1_300px]">
                   <h2>
                     Application outcomes by job category
                   </h2>
 
-                  <p className="trackly-muted">
+                  <p className="text-xs text-[#808b97]">
   Compare observed and adjusted outcome rates across job categories.
 </p>
                   <button
@@ -1292,23 +1300,7 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                     setUnclassifiedOnly(false);
                     setManageCategoriesOpen((open) => !open);
                   }}
-                  style={{
-                    ...buttonStyle,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    whiteSpace: "nowrap",
-                    marginTop: 3,
-                    background: manageCategoriesOpen
-                      ? "#f0edff"
-                      : "#ffffff",
-                    borderColor: manageCategoriesOpen
-                      ? "#bcb2ef"
-                      : "#dfe3ed",
-                    color: manageCategoriesOpen
-                      ? "#6755c5"
-                      : "#475569",
-                  }}
+                  className={`${toggleButtonClasses} mt-[3px] inline-flex items-center gap-2 whitespace-nowrap ${manageCategoriesOpen ? "border-[#bcb2ef] bg-[#f0edff] text-[#6755c5]" : "border-[#dfe3ed] bg-white text-[#475569]"}`}
                 >
                   <span aria-hidden="true">⚙</span>
                   {manageCategoriesOpen
@@ -1327,30 +1319,25 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                 </div>
               )}
               {analytics.fieldCategories.length > 1 && (
-              <div role="group" aria-label="Category detail level" style={{ display: "flex", gap: 8, marginTop: 20, flexWrap: "wrap" }}>
+              <div role="group" aria-label="Category detail level" className="mt-5 flex flex-wrap gap-2">
                 {(["field", "role"] as const).map((level) => {
                   const selected = (categoryLevel ?? analytics.defaultCategoryLevel) === level;
                   return (
                     <button key={level} type="button" aria-pressed={selected} onClick={() => setCategoryLevel(level)}
-                      style={{ ...buttonStyle, background: selected ? "#7565d9" : "#fff", borderColor: selected ? "#7565d9" : "#dfe3ed", color: selected ? "#fff" : "#475569" }}>
+                      className={`${toggleButtonClasses} ${selected ? "border-[#7565d9] bg-[#7565d9] text-white" : "border-[#dfe3ed] bg-white text-[#475569]"}`}>
                       {level === "field" ? "Broad fields" : "Specific roles"}
                     </button>
                   );
                 })}
               </div>
               )}
-              <p className="trackly-muted" style={{ fontSize: 12, marginTop: 10 }}>
+              <p className="text-xs text-[#808b97] mt-[10px] text-xs" >
                 Showing only categories with applications. Small samples are exploratory.
               </p>
               <div
                 role="group"
                 aria-label="Select recruitment outcome"
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  flexWrap: "wrap",
-                  marginTop: 20,
-                }}
+                className="mt-5 flex flex-wrap gap-2"
               >
                 {OUTCOMES.map((item) => {
                   const selected =
@@ -1364,22 +1351,7 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                       onClick={() =>
                         setOutcome(item.key)
                       }
-                      style={{
-                        border: selected
-                          ? "1px solid #7565d9"
-                          : "1px solid #dfe3ed",
-                        borderRadius: 9,
-                        padding: "10px 17px",
-                        background: selected
-                          ? "#7565d9"
-                          : "#ffffff",
-                        color: selected
-                          ? "#ffffff"
-                          : "#475569",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        fontSize: 13,
-                      }}
+                      className={`cursor-pointer rounded-[9px] border px-[17px] py-[10px] text-[13px] font-semibold ${selected ? "border-[#7565d9] bg-[#7565d9] text-white" : "border-[#dfe3ed] bg-white text-[#475569]"}`}
                     >
                       {item.shortLabel}
                     </button>
@@ -1393,14 +1365,14 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
               />
 
               {unclassifiedCount > 0 && (
-                <p className="trackly-muted" style={{ fontSize: 12, marginTop: 12 }}>
+                <p className="text-xs text-[#808b97] mt-3 text-xs" >
                   {unclassifiedCount} of {analytics.totalSubmitted} submitted application{analytics.totalSubmitted === 1 ? "" : "s"} {unclassifiedCount === 1 ? "is" : "are"} unclassified and excluded from the category comparison. You can review job titles under Manage categories. Overall application statistics still include them.
                 </p>
               )}
 
               <p
-                className="trackly-muted"
-                style={{ marginTop: 16 }}
+                className="text-xs text-[#808b97] mt-4"
+                
               >
                 Observed rates are recorded
                 milestones divided by applications
@@ -1413,10 +1385,10 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
               </>}
             </section>
 
-            <section className="trackly-analytics">
+            <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
               <h2>Recruitment funnel</h2>
 
-              <p className="trackly-muted">
+              <p className="text-xs text-[#808b97]">
                 See how many applications have
                 reached each recruitment milestone.
               </p>
@@ -1426,31 +1398,20 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
               />
             </section>
 
-            <section className="trackly-analytics">
+            <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
               <h2>
                 What your results suggest
               </h2>
 
               {meaningfulInsights.length > 0 ? (
                 <div
-                  style={{
-                    display: "grid",
-                    gap: 12,
-                    marginTop: 16,
-                  }}
+                  className="mt-4 grid gap-3"
                 >
                   {meaningfulInsights.map(
                     (insight, index) => (
                       <p
                         key={index}
-                        style={{
-                          margin: 0,
-                          padding: "14px 16px",
-                          background:
-                            "rgba(99,102,241,0.06)",
-                          borderRadius: 10,
-                          lineHeight: 1.6,
-                        }}
+                        className="m-0 rounded-[10px] bg-[rgba(99,102,241,0.06)] px-4 py-[14px] leading-[1.6]"
                       >
                         {insight}
                       </p>
@@ -1458,7 +1419,7 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                   )}
                 </div>
               ) : (
-                <p className="trackly-muted">
+                <p className="text-xs text-[#808b97]">
                   More insights will appear as
                   you record applications
                   and outcomes.
@@ -1466,27 +1427,24 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
               )}
             </section>
 
-            <section className="trackly-analytics">
+            <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
               <details id="trackly-methodology">
                 <summary
-                  style={{
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
+                  className="cursor-pointer font-semibold"
                 >
                   How these statistics are calculated
                 </summary>
 
-                <div className="trackly-muted" style={{ marginTop: 16, lineHeight: 1.7 }}>
+                <div className="text-xs text-[#808b97] mt-4 leading-[1.7]" >
                   <p><strong>What is counted?</strong> Each submitted application contributes once to the total. A milestone counts if it appears as the current stage or in recorded stage history. Online assessments, interviews, and offers may overlap; a recorded offer does not imply that an interview was recorded.</p>
                   <p><strong>Observed rates.</strong> For each job category and milestone, divide the number of applications with that milestone by all submitted applications in the category. Pending applications remain in the denominator, so these are recorded-to-date rates rather than final outcomes.</p>
                   <p><strong>Bayesian-adjusted rates.</strong> The adjusted rate is (category milestone count + {analytics.methodology.priorStrength} × overall smoothed rate) / (category applications + {analytics.methodology.priorStrength}). The overall smoothed rate is (all recorded milestone counts + 1) / (all submitted applications + 2). The strength of {analytics.methodology.priorStrength} is a heuristic, not fitted from historical data.</p>
                   <p><strong>How to interpret comparisons.</strong> Adjusted rates stabilize small groups toward the overall baseline; they are not confidence intervals, forecasts, or proof of differences between roles. Categories are assigned from job titles unless a saved manual override exists. Unclassified applications are excluded only from category comparisons, not overall totals.</p>
                   {methodologyNotes.length > 0 && (
-                    <div style={{ marginTop: 16 }}>
-                      <strong style={{ color: "#475569" }}>Data quality and interpretation notes</strong>
+                    <div className="mt-4">
+                      <strong className="text-[#475569]">Data quality and interpretation notes</strong>
                       {methodologyNotes.map((note, index) => (
-                        <p key={index} style={{ marginTop: 8 }}>{note}</p>
+                        <p key={index} className="mt-2">{note}</p>
                       ))}
                     </div>
                   )}

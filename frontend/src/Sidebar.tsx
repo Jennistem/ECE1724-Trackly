@@ -1,6 +1,5 @@
-
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
 import {
   Eye,
@@ -21,6 +20,17 @@ type AccountForm = "username" | "password" | "avatar" | null;
 
 export default function Sidebar({ currentPage }: SidebarProps) {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+
+    const detailJobId = Number(searchParams.get("jobId"));
+
+    const openedFromJobList =
+        currentPage === "progress" &&
+        searchParams.get("from") === "jobs" &&
+        Number.isSafeInteger(detailJobId) &&
+        detailJobId > 0;
+
+    const activePage = openedFromJobList ? "jobs" : currentPage;
     const [username, setUsername] = useState("");
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [avatarError, setAvatarError] = useState("");
@@ -332,7 +342,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                     <nav aria-label="Trackly navigation">
                         <a
                             href="/jobs"
-                            aria-current={currentPage === "jobs" ? "page" : undefined}
+                            aria-current={activePage === "jobs" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
@@ -343,7 +353,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         <a
                             href="/progress"
-                            aria-current={currentPage === "progress" ? "page" : undefined}
+                            aria-current={activePage === "progress" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <circle cx="8" cy="8" r="5.5" />
@@ -354,7 +364,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         <a
                             href="/analytics"
-                            aria-current={currentPage === "analytics" ? "page" : undefined}
+                            aria-current={activePage === "analytics" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M2.5 13.5V2.5" />

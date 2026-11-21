@@ -1,6 +1,5 @@
-
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
 import {
   Eye,
@@ -11,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import "./Sidebar.css";
+import { Button } from "@/components/ui/button";
 
 type SidebarProps = {
     currentPage: "jobs" | "progress" | "analytics";
@@ -20,6 +20,17 @@ type AccountForm = "username" | "password" | "avatar" | null;
 
 export default function Sidebar({ currentPage }: SidebarProps) {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+
+    const detailJobId = Number(searchParams.get("jobId"));
+
+    const openedFromJobList =
+        currentPage === "progress" &&
+        searchParams.get("from") === "jobs" &&
+        Number.isSafeInteger(detailJobId) &&
+        detailJobId > 0;
+
+    const activePage = openedFromJobList ? "jobs" : currentPage;
     const [username, setUsername] = useState("");
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
     const [avatarError, setAvatarError] = useState("");
@@ -321,7 +332,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
     return (
         <>
-            <aside className="trackly-app-sidebar">
+            <aside className="trackly-app-sidebar sticky top-0 self-start shrink-0 z-[100] h-dvh">
                 <div>
                     <div className="trackly-app-brand">
                         <img src="/trackly-logo.svg" alt="Trackly" />
@@ -331,7 +342,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                     <nav aria-label="Trackly navigation">
                         <a
                             href="/jobs"
-                            aria-current={currentPage === "jobs" ? "page" : undefined}
+                            aria-current={activePage === "jobs" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
@@ -342,7 +353,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         <a
                             href="/progress"
-                            aria-current={currentPage === "progress" ? "page" : undefined}
+                            aria-current={activePage === "progress" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <circle cx="8" cy="8" r="5.5" />
@@ -353,7 +364,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         <a
                             href="/analytics"
-                            aria-current={currentPage === "analytics" ? "page" : undefined}
+                            aria-current={activePage === "analytics" ? "page" : undefined}
                         >
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M2.5 13.5V2.5" />
@@ -439,7 +450,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                         </span>
 
                         <span
-                            className="trackly-account-name"
+                            className="trackly-account-name flex-1 min-w-0 truncate text-[14px] font-medium"
                             style={{ flex: 1, minWidth: 0 }}
                         >
                             {username || "Account"}
@@ -520,7 +531,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                         </div>
 
                         {accountForm === "avatar" && (
-                            <div className="trackly-account-form">
+                            <div className="trackly-account-form flex flex-col gap-2.5">
                                 <div
                                     style={{
                                         textAlign: "center",
@@ -570,7 +581,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                     }}
                                 />
 
-                                <button
+                                <Button
                                     type="button"
                                     className="trackly-photo-change"
                                     disabled={avatarSaving}
@@ -578,11 +589,11 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                 >
                                     <Upload size={18} />
                                     {avatarSaving ? "Uploading..." : "Change Photo"}
-                                </button>
+                                </Button>
 
                                 {avatarUrl && (
                                     <div className="trackly-photo-secondary-actions">
-                                        <button
+                                        <Button
                                             type="button"
                                             className="trackly-photo-download"
                                             disabled={avatarSaving}
@@ -595,9 +606,9 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                         >
                                             <Download size={17} />
                                             Download
-                                        </button>
+                                        </Button>
 
-                                        <button
+                                        <Button
                                             type="button"
                                             className="trackly-photo-remove"
                                             disabled={avatarSaving}
@@ -605,7 +616,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                                         >
                                             <Trash2 size={17} />
                                             Remove
-                                        </button>
+                                        </Button>
                                     </div>
                                 )}
 
@@ -631,7 +642,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         {accountForm === "username" && (
                             <form
-                                className="trackly-account-form"
+                                className="trackly-account-form flex flex-col gap-2.5"
                                 onSubmit={handleChangeUsername}
                             >
                                 <label htmlFor="new-username">
@@ -686,7 +697,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
                         {accountForm === "password" && (
                             <form
-                                className="trackly-account-form"
+                                className="trackly-account-form flex flex-col gap-2.5"
                                 onSubmit={handleChangePassword}
                             >
                                 <label htmlFor="current-password">

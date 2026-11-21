@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-  "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"] }
   },
   "files": [],
   "references": [

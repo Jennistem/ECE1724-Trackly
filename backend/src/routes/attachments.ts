@@ -1,11 +1,17 @@
 import { Router } from "express";
 import multer from "multer";
+import { randomUUID } from "node:crypto";
+import {
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+} from "@aws-sdk/client-s3";
 import { prisma } from "../lib/prisma";
+import { r2, R2_BUCKET_NAME } from "../lib/r2";
 
 const router = Router();
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-
 
 const allowedTypes = new Map([
   ["application/pdf", [".pdf"]],
@@ -28,7 +34,6 @@ const allowedTypes = new Map([
     [".pptx"],
   ],
 ]);
-
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -121,6 +126,8 @@ router.post("/jobs/:jobId", async (req, res) => {
     return;
   }
 
+  const userId = req.session.userId!;
+
   upload.single("file")(req, res, async (error) => {
     if (error) {
       if (error instanceof multer.MulterError) {
@@ -148,26 +155,43 @@ router.post("/jobs/:jobId", async (req, res) => {
       .toLowerCase()
       .match(/\.[^.]+$/)?.[0];
 
+    if (
+      !extension ||
+      !allowedTypes.get(file.mimetype)?.includes(extension)
+    ) {
+      res.status(400).json({
+        error: "Unsupported file type.",
+      });
+      return;
+    }
 
-if (
-  !extension ||
-  !allowedTypes.get(file.mimetype)?.includes(extension)
-) {
-  res.status(400).json({
-    error: "Unsupported file type.",
-  });
-  return;
-}
+    // Generate a unique storage key.
+    const objectKey =
+      `attachments/${userId}/${jobId}/${randomUUID()}${extension}`;
 
+    let uploadedToR2 = false;
 
     try {
+      // Upload the file to Cloudflare R2.
+      await r2.send(
+        new PutObjectCommand({
+          Bucket: R2_BUCKET_NAME,
+          Key: objectKey,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+        })
+      );
+
+      uploadedToR2 = true;
+
+      // Save file information in PostgreSQL.
       const attachment = await prisma.attachment.create({
         data: {
           jobId,
           filename: file.originalname,
           mimeType: file.mimetype,
           size: file.size,
-          data: new Uint8Array(file.buffer),
+          objectKey,
         },
         select: {
           id: true,
@@ -179,8 +203,26 @@ if (
         },
       });
 
+      uploadedToR2 = false;
+
       res.status(201).json(attachment);
-    } catch {
+    } catch (error) {
+      console.error("Failed to save attachment:", error);
+
+      // Remove the uploaded file if the database operation fails.
+      if (uploadedToR2) {
+        try {
+          await r2.send(
+            new DeleteObjectCommand({
+              Bucket: R2_BUCKET_NAME,
+              Key: objectKey,
+            })
+          );
+        } catch (cleanupError) {
+          console.error("Failed to clean up R2 file:", cleanupError);
+        }
+      }
+
       res.status(500).json({ error: "Failed to save file." });
     }
   });
@@ -202,6 +244,11 @@ router.get("/:id/file", async (req, res) => {
         userId: req.session.userId!,
       },
     },
+    select: {
+      filename: true,
+      mimeType: true,
+      objectKey: true,
+    },
   });
 
   if (!attachment) {
@@ -209,22 +256,59 @@ router.get("/:id/file", async (req, res) => {
     return;
   }
 
-  const preview =
-    req.query.preview === "true" &&
-    attachment.mimeType === "application/pdf";
+  try {
+    if (!attachment.objectKey) {
+      res.status(404).json({ error: "File not found." });
+      return;
+    }
 
-  const safeFilename = attachment.filename
-    .replace(/[\r\n"\\]/g, "_");
+    // Download the file from Cloudflare R2.
+    const result = await r2.send(
+      new GetObjectCommand({
+        Bucket: R2_BUCKET_NAME,
+        Key: attachment.objectKey,
+      })
+    );
 
-  res.setHeader("Content-Type", attachment.mimeType);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Cache-Control", "private, no-store");
-  res.setHeader(
-    "Content-Disposition",
-    `${preview ? "inline" : "attachment"}; filename="${safeFilename}"`
-  );
+    if (!result.Body) {
+      res.status(404).json({ error: "File not found." });
+      return;
+    }
 
-  res.send(Buffer.from(attachment.data));
+    const fileData = Buffer.from(
+      await result.Body.transformToByteArray()
+    );
+
+    const preview =
+      req.query.preview === "true" &&
+      attachment.mimeType === "application/pdf";
+
+    const safeFilename = attachment.filename
+      .replace(/[^\x20-\x7E]|["\\]/g, "_");
+
+    const encodedFilename = encodeURIComponent(
+      attachment.filename
+    ).replace(
+      /['()*]/g,
+      (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+
+    res.setHeader("Content-Type", attachment.mimeType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader(
+      "Content-Disposition",
+      `${preview ? "inline" : "attachment"}; filename="${safeFilename}"; filename*=UTF-8''${encodedFilename}`
+    );
+
+    res.send(fileData);
+  } catch (error) {
+    console.error("Failed to retrieve attachment:", error);
+
+    res.status(500).json({
+      error: "Failed to retrieve file.",
+    });
+  }
 });
 
 // Delete an attachment.
@@ -243,7 +327,10 @@ router.delete("/:id", async (req, res) => {
         userId: req.session.userId!,
       },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      objectKey: true,
+    },
   });
 
   if (!attachment) {
@@ -251,11 +338,30 @@ router.delete("/:id", async (req, res) => {
     return;
   }
 
-  await prisma.attachment.delete({
-    where: { id },
-  });
+  try {
+    // Delete the file from Cloudflare R2.
+    if (attachment.objectKey) {
+      await r2.send(
+        new DeleteObjectCommand({
+          Bucket: R2_BUCKET_NAME,
+          Key: attachment.objectKey,
+        })
+      );
+    }
 
-  res.status(204).end();
+    // Delete the attachment record from PostgreSQL.
+    await prisma.attachment.delete({
+      where: { id },
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    console.error("Failed to delete attachment:", error);
+
+    res.status(500).json({
+      error: "Failed to delete attachment.",
+    });
+  }
 });
 
 export default router;

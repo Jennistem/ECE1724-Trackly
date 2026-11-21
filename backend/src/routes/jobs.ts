@@ -1,4 +1,3 @@
-
 import { Router, text } from "express";
 import { CsvError } from "csv-parse";
 import { prisma } from "../lib/prisma";
@@ -6,6 +5,9 @@ import { Prisma } from "../generated/prisma/client";
 import { parseJobInput } from "../lib/jobInput";
 import { CsvImportError } from "../lib/jobCsv";
 import { importJobCsv } from "../lib/jobImports";
+
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { r2, R2_BUCKET_NAME } from "../lib/r2";
 
 const router = Router();
 
@@ -177,6 +179,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // Permanently delete a Planned job belonging to the current user.
+// Permanently delete a Planned job belonging to the current user.
 router.delete("/:id", async (req, res) => {
     const id = Number(req.params.id);
     const isValidId =
@@ -195,26 +198,61 @@ router.delete("/:id", async (req, res) => {
         const result = await prisma.$transaction(async (tx) => {
             const job = await tx.jobRecord.findUnique({
                 where: { id, userId },
-                select: { stage: true },
+                select: {
+                    stage: true,
+                    attachments: {
+                        select: { objectKey: true },
+                    },
+                },
             });
 
-            if (!job) return "not-found";
-            if (job.stage !== "Planned") return "not-planned";
+            if (!job) {
+                return { status: "not-found" as const };
+            }
+
+            if (job.stage !== "Planned") {
+                return { status: "not-planned" as const };
+            }
 
             await tx.stageEvent.deleteMany({ where: { jobId: id } });
             await tx.stageDefinition.deleteMany({ where: { jobId: id } });
-            await tx.jobRecord.delete({ where: { id, userId, stage: "Planned" } });
-            return "deleted";
+
+            // Attachment database records are deleted by cascade.
+            await tx.jobRecord.delete({
+                where: { id, userId, stage: "Planned" },
+            });
+
+            return {
+                status: "deleted" as const,
+                objectKeys: job.attachments.map((a) => a.objectKey),
+            };
         }, { isolationLevel: "Serializable" });
 
-        if (result === "not-found") {
+        if (result.status === "not-found") {
             res.status(404).json({ error: "Job not found." });
             return;
         }
 
-        if (result === "not-planned") {
-            res.status(409).json({ error: "Return this job to Planned before deleting it." });
+        if (result.status === "not-planned") {
+            res.status(409).json({
+                error: "Return this job to Planned before deleting it.",
+            });
             return;
+        }
+
+        // The database transaction has committed.
+        // R2 cleanup is best-effort because it cannot be rolled back.
+        for (const objectKey of result.objectKeys) {
+            try {
+                await r2.send(
+                    new DeleteObjectCommand({
+                        Bucket: R2_BUCKET_NAME,
+                        Key: objectKey,
+                    })
+                );
+            } catch (cleanupError) {
+                console.error("Failed to delete R2 attachment:", cleanupError);
+            }
         }
 
         res.status(204).end();
@@ -226,12 +264,17 @@ router.delete("/:id", async (req, res) => {
             }
 
             if (error.code === "P2034" || error.code === "P2003") {
-                res.status(409).json({ error: "Could not delete the job. Refresh the list and try again." });
+                res.status(409).json({
+                    error: "Could not delete the job. Refresh the list and try again.",
+                });
                 return;
             }
         }
 
-        throw error;
+        console.error("Failed to delete job:", error);
+        res.status(500).json({
+            error: "Failed to delete job. Please try again.",
+        });
     }
 });
 

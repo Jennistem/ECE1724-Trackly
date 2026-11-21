@@ -44,8 +44,8 @@ model User {
   jobs         JobRecord[]
 
   // Profile picture
-  avatarData Bytes?  @db.ByteA
   avatarMime String?
+  avatarKey  String?
 }
 
 model StageDefinition {
@@ -82,7 +82,7 @@ model Attachment {
   filename  String
   mimeType  String
   size      Int
-  data      Bytes     @db.ByteA
+  objectKey String
 
   createdAt DateTime  @default(now())
 

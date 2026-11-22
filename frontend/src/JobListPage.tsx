@@ -1025,8 +1025,7 @@ function App() {
           Mark a job as Applied to move it to Previously applied jobs and track it in Application Progress.
         </p>
 
-        <dialog ref={bulkDialog} className="max-h-[90svh] w-[calc(100%-40px)] max-w-[520px] overflow-y-auto rounded-[14px] border-0 bg-background p-[20px] text-foreground shadow-lg backdrop:bg-slate-900/55 min-[601px]:p-[28px]"
-          aria-labelledby="bulk-modal-title" aria-describedby="bulk-modal-description"
+        <dialog ref={bulkDialog} className="fixed inset-0 m-auto h-fit max-h-[90svh] w-[calc(100%-40px)] max-w-[520px] overflow-y-auto rounded-[14px] border-0 bg-background p-[20px] text-foreground shadow-lg backdrop:bg-slate-900/55 min-[601px]:p-[28px]"          aria-labelledby="bulk-modal-title" aria-describedby="bulk-modal-description"
           onClose={() => setBulkConfirmOpen(false)}
           onCancel={(event) => { if (bulkSaving) event.preventDefault(); }}>
           {bulkConfirmOpen && (<>
@@ -1054,8 +1053,7 @@ function App() {
 
         <dialog
           ref={dialog}
-          className="max-h-[calc(100svh-32px)] w-[450px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[10px] border border-[#d8dfe7] bg-background p-[26px] text-foreground shadow-lg backdrop:bg-[#1f2c4050]"
-          aria-labelledby="job-form-title"
+          className="fixed inset-0 m-auto h-fit max-h-[calc(100svh-32px)] w-[450px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[10px] border border-[#d8dfe7] bg-background p-[26px] text-foreground shadow-lg backdrop:bg-[#1f2c4050]"          aria-labelledby="job-form-title"
           onClose={() => setEditor(null)}
           onCancel={(event) => {
             if (saving) event.preventDefault();

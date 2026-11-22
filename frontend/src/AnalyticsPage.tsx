@@ -1,4 +1,10 @@
-
+import { 
+  Lightbulb,
+  ChartPie,
+  ChartColumnIncreasing,
+  GitMerge,
+  Settings2,
+ } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   Bar,
@@ -1166,7 +1172,7 @@ function AnalyticsPage() {
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 text-sm leading-[1.6] text-[#243040] min-[851px]:grid-cols-[242px_minmax(0,1fr)] [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[#243040] [&_input]:rounded-[5px] [&_input]:border [&_input]:border-[#d7dce2] [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-[#344050]">
+    <div className="trackly-shell grid min-h-screen grid-cols-1 text-sm leading-[1.6] text-[#243040] min-[851px]:grid-cols-[242px_minmax(0,1fr)] [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[#243040] [&_input]:rounded-[5px] [&_input]:border [&_input]:border-[#d7dce2] [&_input]:bg-white [&_input]:px-[10px] [&_input]:py-2 [&_input]:text-[#344050]">
       <Sidebar currentPage="analytics" />
 
       <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
@@ -1239,9 +1245,15 @@ function AnalyticsPage() {
               </section>
             )}
             <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
-              <h2>
-                Application status distribution
-              </h2>
+            <h2 className="!m-0 flex items-center gap-3 !text-xl !font-bold !leading-tight !text-[#243040]">
+              <ChartPie
+                size={24}
+                strokeWidth={2}
+                className="shrink-0 text-slate-500"
+                aria-hidden="true"
+              />
+              Application status distribution
+            </h2>
 
               <p className="text-xs text-[#808b97]">
                 A breakdown of where your tracked
@@ -1256,7 +1268,15 @@ function AnalyticsPage() {
 
             <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="m-0">Category analysis</h2>
+                <h2 className="!m-0 !mb-3 flex items-center gap-3 !text-xl !font-bold !leading-tight !text-[#243040]">
+                  <ChartColumnIncreasing
+                    size={24}
+                    strokeWidth={2}
+                    className="shrink-0 text-slate-500"
+                    aria-hidden="true"
+                  />
+                  Category analysis
+                </h2>
                 <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#475569]">
                   <input type="checkbox" checked={showCategoryAnalysis} onChange={(event) => setShowCategoryAnalysis(event.target.checked)} />
                   Show category analysis
@@ -1267,9 +1287,9 @@ function AnalyticsPage() {
                 className="flex flex-wrap items-start justify-between gap-4"
               >
                 <div className="flex-[1_1_300px]">
-                  <h2>
+                  <h3 className="!m-0 !mb-2 !text-sm !font-semibold !text-slate-600">
                     Application outcomes by job category
-                  </h2>
+                  </h3>
 
                   <p className="text-xs text-[#808b97]">
   Compare observed and adjusted outcome rates across job categories.
@@ -1286,7 +1306,7 @@ function AnalyticsPage() {
                         details.open = true;
                       }
                     }}
-className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline text-[13px]"
+className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline text-[13px] mt-2"
                   >
                     * How are adjusted rates calculated?
                   </button>
@@ -1302,7 +1322,12 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                   }}
                   className={`${toggleButtonClasses} mt-[3px] inline-flex items-center gap-2 whitespace-nowrap ${manageCategoriesOpen ? "border-[#bcb2ef] bg-[#f0edff] text-[#6755c5]" : "border-[#dfe3ed] bg-white text-[#475569]"}`}
                 >
-                  <span aria-hidden="true">⚙</span>
+                  <Settings2
+                    size={16}
+                    strokeWidth={1.8}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
                   {manageCategoriesOpen
                     ? "Close editor"
                     : "Manage categories"}
@@ -1318,26 +1343,49 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
                   />
                 </div>
               )}
-              {analytics.fieldCategories.length > 1 && (
-              <div role="group" aria-label="Category detail level" className="mt-5 flex flex-wrap gap-2">
-                {(["field", "role"] as const).map((level) => {
-                  const selected = (categoryLevel ?? analytics.defaultCategoryLevel) === level;
-                  return (
-                    <button key={level} type="button" aria-pressed={selected} onClick={() => setCategoryLevel(level)}
-                      className={`${toggleButtonClasses} ${selected ? "border-[#7565d9] bg-[#7565d9] text-white" : "border-[#dfe3ed] bg-white text-[#475569]"}`}>
-                      {level === "field" ? "Broad fields" : "Specific roles"}
-                    </button>
-                  );
-                })}
-              </div>
-              )}
+{analytics.fieldCategories.length > 1 && (
+  <div className="mt-5">
+    <p className="mb-2 text-xs font-semibold text-slate-600">
+      Category detail
+    </p>
+    <div
+      role="group"
+      aria-label="Category detail level"
+      className="flex flex-wrap gap-2"
+    >
+      {(["field", "role"] as const).map((level) => {
+        const selected =
+          (categoryLevel ?? analytics.defaultCategoryLevel) === level;
+
+        return (
+          <button
+            key={level}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => setCategoryLevel(level)}
+            className={`${toggleButtonClasses} ${
+              selected
+                ? "border-[#7565d9] bg-[#7565d9] text-white"
+                : "border-[#dfe3ed] bg-white text-[#475569]"
+            }`}
+          >
+            {level === "field" ? "Broad fields" : "Specific roles"}
+          </button>
+        );
+      })}
+    </div>
+  </div>
+)}
               <p className="text-xs text-[#808b97] mt-[10px] text-xs" >
                 Showing only categories with applications. Small samples are exploratory.
+              </p>
+              <p className="mb-2 mt-5 text-xs font-semibold text-slate-600">
+                Outcome metric
               </p>
               <div
                 role="group"
                 aria-label="Select recruitment outcome"
-                className="mt-5 flex flex-wrap gap-2"
+                className="flex flex-wrap gap-2"
               >
                 {OUTCOMES.map((item) => {
                   const selected =
@@ -1386,7 +1434,15 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
             </section>
 
             <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
-              <h2>Recruitment funnel</h2>
+              <h2 className="!m-0 flex items-center gap-3 !text-xl !font-bold !leading-tight !text-[#243040]">
+                <GitMerge
+                  size={24}
+                  strokeWidth={2}
+                  className="shrink-0 text-slate-500"
+                  aria-hidden="true"
+                />
+                Recruitment funnel
+              </h2>
 
               <p className="text-xs text-[#808b97]">
                 See how many applications have
@@ -1399,9 +1455,15 @@ className="bg-transparent border-0 p-0 text-[#6755c5] cursor-pointer underline t
             </section>
 
             <section className="mb-5 rounded-lg border border-[#e0e4e9] bg-white p-[22px]">
-              <h2>
-                What your results suggest
-              </h2>
+            <h2 className="!m-0 flex items-center gap-2 !text-xl !font-bold !text-[#243040]">
+              <Lightbulb
+                size={19}
+                strokeWidth={1.8}
+                className="shrink-0 text-[#7565d9]"
+                aria-hidden="true"
+              />
+              What your results suggest
+            </h2>
 
               {meaningfulInsights.length > 0 ? (
                 <div

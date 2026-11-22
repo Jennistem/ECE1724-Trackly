@@ -1,4 +1,12 @@
-
+import {
+  ChartNoAxesCombined,
+  ClipboardCheck,
+  Users,
+  BadgeCheck,
+  CircleX,
+  BriefcaseBusiness,
+  Clock3,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import JobDetails from "./JobDetails";
 import type { Job, StageEvent } from "./JobDetails";
@@ -1430,7 +1438,10 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
 
           <tbody>
             {displayedJobs.map((job) => (
-              <tr key={job.id}>
+              <tr
+              key={job.id}
+              className="transition-colors duration-150 hover:bg-slate-50"
+            >
                 {selectable && (
                   <td>
                     <input type="checkbox" aria-label={`Select ${job.title} at ${job.company}`}
@@ -1442,7 +1453,7 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                 <td>
                   <button
                     type="button"
-                    className="border-0 bg-transparent p-0 text-left font-semibold text-[#355b80] hover:underline"
+                    className="border-0 bg-transparent p-0 text-left !font-semibold !text-[#243040] hover:underline"
                     onClick={() => openDetails(job)}
                   >
                     {job.title}
@@ -1602,13 +1613,39 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                 ],
               ].map(([label, value]) => (
 <div
-  className="bg-white border border-[#e0e4e9] rounded-[7px] px-5 py-4"
   key={label}
+  className={`relative overflow-hidden rounded-xl border px-5 py-5 shadow-sm transition-shadow duration-200 hover:shadow-md ${
+    label === "Total applied"
+      ? "border-[#a8b9cc] bg-gradient-to-br from-[#eaf0f7] to-[#f5f8fc]"
+      : "border-[#dce5ee] bg-gradient-to-br from-white to-[#f3f7fb]"
+  }`}
 >
-  <span className="block text-xs text-[#89929c]">
+<div
+  aria-hidden="true"
+  className={`absolute inset-x-0 top-0 ${
+    label === "Total applied"
+      ? "h-[4px] bg-[#354d68]"
+      : "h-[3px] bg-[#607895]"
+  }`}
+/>
+<div className="flex items-center justify-between gap-2">
+  <span className="text-sm font-medium text-slate-500">
     {label}
   </span>
-  <strong className="block text-[27px] font-[550] mt-[5px]">
+
+  {label === "Total applied" ? (
+    <BriefcaseBusiness size={20} className="shrink-0 text-[#607895]" />
+  ) : label === "Awaiting response" ? (
+    <Clock3 size={20} className="shrink-0 text-[#607895]" />
+  ) : label === "In assessment" ? (
+    <ClipboardCheck size={20} className="shrink-0 text-[#607895]" />
+  ) : label === "Interviewing" ? (
+    <Users size={20} className="shrink-0 text-[#607895]" />
+  ) : (
+    <BadgeCheck size={20} className="shrink-0 text-[#607895]" />
+  )}
+</div>
+  <strong className="mt-2 block text-[30px] font-semibold leading-tight tracking-tight text-[#243040] tabular-nums">
     {value}
   </strong>
 </div>
@@ -1703,7 +1740,7 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
 
               {/* Active applications remain visible. */}
               <div className="flex flex-nowrap items-center justify-between gap-3 border-y border-[#edf0f3] px-5 py-[17px]">
-                <h2 className="min-w-0"> 
+                <h2 className="!m-0 min-w-0 !text-lg !font-bold !text-[#243040]">
                   Active applications
                   <span className="ml-2 text-xs font-normal text-[#89929c]">
                     {activeJobs.length}{" "}
@@ -1787,13 +1824,9 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
     </span>
   </summary>
 
-                <p
-                  className="mx-1 my-3 text-xs text-[#808b97]"
-                >
-                  Applications marked as Offer or
-                  Rejected are stored here. You can
-                  still view their details or return
-                  them to active applications.
+                <p className="!mx-0 !my-0 px-6 py-3 !text-xs !font-normal leading-relaxed text-slate-500">
+                  Applications marked as Offer, Rejected, or Ghosted are stored here.
+                  You can still view their details or return them to active applications.
                 </p>
 
                 {renderJobTable(
@@ -1809,16 +1842,26 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
   <div
     className="flex flex-wrap items-center justify-between gap-4"
   >
-    <div>
-      <h2>Application outcome summary</h2>
-      <p className="text-xs text-[#808b97]">
-        A quick overview of your recorded recruitment outcomes.
-      </p>
-    </div>
+<div className="flex items-center gap-3">
+  <ChartNoAxesCombined
+    size={22}
+    strokeWidth={1.8}
+    className="shrink-0 text-[#64748b]"
+    aria-hidden="true"
+  />
+  <div>
+  <h2 className="!m-0 !text-lg !font-bold text-[#243040]">
+    Application outcome summary
+  </h2>
+    <p className="!m-0 mt-1 text-xs text-[#808b97]">
+      A quick overview of your recorded recruitment outcomes.
+    </p>
+  </div>
+</div>
 
     <a
       href="/analytics?from=progress"
-      className={primaryClasses}
+      className="inline-flex items-center gap-2 rounded-lg border border-[#42658b] bg-[#42658b] px-4 py-2.5 !text-sm font-medium !text-white shadow-sm transition-colors hover:border-[#354d68] hover:bg-[#354d68]"
       
     >
       View detailed analytics →
@@ -1836,17 +1879,35 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
       ["Offer rate", analytics?.offerRate, analytics?.reachedOffer],
       ["Rejection rate", analytics?.rejectionRate, analytics?.rejected],
     ].map(([label, rate, count]) => (
-      <div key={String(label)}>
-        <span>{label}</span>
-        <strong>
-          {typeof rate === "number"
-            ? `${(rate * 100).toFixed(1)}%`
-            : "—"}
-        </strong>
-        <small>
-          {count ?? 0} of {analytics?.totalSubmitted ?? 0} applications
-        </small>
-      </div>
+<div key={String(label)}>
+  <div className="flex items-center gap-2">
+    {label === "OA invitation rate" && (
+      <ClipboardCheck size={17} className="text-slate-500" />
+    )}
+    {label === "Interview Rate" && (
+      <Users size={17} className="text-slate-500" />
+    )}
+    {label === "Offer rate" && (
+      <BadgeCheck size={17} className="text-green-600" />
+    )}
+    {label === "Rejection rate" && (
+      <CircleX size={17} className="text-red-500" />
+    )}
+    <span className="!text-sm !font-medium !text-slate-700">
+  {label}
+</span>
+  </div>
+
+  <strong>
+    {typeof rate === "number"
+      ? `${(rate * 100).toFixed(1)}%`
+      : "—"}
+  </strong>
+
+  <small>
+    {count ?? 0} of {analytics?.totalSubmitted ?? 0} applications
+  </small>
+</div>
     ))}
   </div>
 </div>

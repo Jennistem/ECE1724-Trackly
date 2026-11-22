@@ -267,6 +267,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
                 ].includes(attachment.mimeType) && (
                   <button
                     type="button"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                     onClick={() => void handlePreview(attachment)}
                   >
                     Preview
@@ -275,6 +276,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
 
                 <button
                   type="button"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => void handleDownload(attachment)}
                 >
                   Download
@@ -282,6 +284,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
 
                 <button
                   type="button"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={deletingId === attachment.id}
                   onClick={() => void handleDelete(attachment)}
                 >

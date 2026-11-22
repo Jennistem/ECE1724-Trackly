@@ -146,7 +146,9 @@ function JobDetails({
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4 [&_h1]:text-2xl [&_h1]:font-semibold [&_p]:text-slate-500">
         <div>
-          <h1>{job.title}</h1>
+          <h1 className="!text-[26px] !leading-[1.3] !font-[650] !tracking-[-0.6px]">
+            {job.title}
+          </h1>
           <p>
             {job.company} ·{" "}
             {job.location || "Location not specified"}

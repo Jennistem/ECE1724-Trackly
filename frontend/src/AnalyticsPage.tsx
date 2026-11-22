@@ -1170,7 +1170,7 @@ function AnalyticsPage() {
       <Sidebar currentPage="analytics" />
 
       <main className="min-w-0 w-full max-w-[1300px] mx-auto px-[18px] py-[22px] min-[701px]:px-[38px] min-[701px]:pt-[26px] min-[701px]:pb-[60px]">
-        <div className="mb-8 flex justify-between gap-4 text-xs text-[#7d8793]">
+      <div className="mb-[32px] flex justify-between gap-4 text-xs leading-[25px] text-[#7d8793]">
           <span>
             Personal application workspace
           </span>
@@ -1190,7 +1190,7 @@ function AnalyticsPage() {
 
         <div className="mb-6 flex flex-col items-start justify-between gap-4 min-[701px]:flex-row min-[701px]:items-center [&_h1]:mb-[5px] [&_p]:m-0 [&_p]:text-[#808b97]">
           <div>
-          <h1 className="!text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
+          <h1 className="!m-0 !mb-[5px] !text-[26px] !font-[650] !tracking-[-0.6px] !leading-[1.3] !text-[#243040]">
   Outcome Analytics
 </h1>
 

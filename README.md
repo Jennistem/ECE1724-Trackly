@@ -42,17 +42,33 @@ Trackly is a full-stack web application for managing job opportunities, tracking
   - Users can update individual applications or perform bulk stage updates on active applications.
   - Confirmation prompts help prevent unintended backward stage transitions.
 
-- **Historical Timeline Management**
 
-  <!-- TODO: Jennifer -->
+- **Historical Timeline Management**
+  - Each application maintains a chronological history of recruitment stages with their corresponding effective dates.
+  - Users can record historical milestones, correct event dates, and delete incorrect timeline entries.
+  - Historical events can be added without overwriting the current recruitment stage.
+  - The current stage is recalculated when timeline modifications affect the latest chronological event.
+  - Application records and timeline events are maintained through a one-to-many database relationship, preserving recruitment history for subsequent outcome analysis.
+
+
 
 - **Outcome Analytics**
+  - Provides an analytical dashboard displaying online assessment, interview, and offer rates across submitted applications.
+  - Calculates recruitment outcomes using both current stages and historical timeline events, preventing previously achieved milestones from being overlooked.
+  - Visualizes recruitment outcomes through interactive Recharts visualizations, including category comparisons and a recruitment funnel.
+  - Supports outcome comparisons across broad career fields and specific job roles.
+  - Identifies data quality issues, such as incomplete recruitment histories and unclassified applications, to improve the reliability of the analysis.
 
-  <!-- TODO: Jennifer -->
+
 
 - **Job Classification and Personalized Insights**
+  - Automatically classifies job titles into a hierarchical taxonomy of career fields and specific roles using a deterministic, rule-based classification algorithm.
+  - Supports English and French job titles through text normalization and regular expression matching, leaving unresolved or ambiguous titles unclassified.
+  - Allows users to manually override classifications and restore automatic detection without modifying their original Job List categories.
+  - Applies Empirical-Bayes-style smoothing to adjust observed outcome rates toward the user's overall recruitment performance, reducing the influence of small sample sizes.
+  - Generates personalized insights based on recorded recruitment patterns, with minimum sample-size, milestone-count, and outcome-rate difference thresholds for role comparisons.
+  - Provides transparent statistical methodology and limitations to support informed career decisions rather than predicting future recruitment outcomes.
 
-  <!-- TODO: Jennifer -->
 
 ## User Guide
 

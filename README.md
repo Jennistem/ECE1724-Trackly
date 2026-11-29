@@ -76,9 +76,47 @@ Trackly is a full-stack web application for managing job opportunities, tracking
 
 <!-- TODO: Freya — Add instructions for individually developed features. -->
 
+
 ### Application Progress
 
-<!-- TODO: Jennifer -->
+#### Viewing and Filtering Applications
+
+1. Navigate to **Application Progress** from the navigation sidebar.
+2. Review the summary cards at the top of the page for the total number of submitted applications, applications awaiting a response, applications in assessment, interviewing applications, and offers.
+3. Search by job title or company name, filter active applications by location or recruitment stage, or change their display order using the sorting dropdown.
+4. Click **View details** to access the full details and recruitment history of an application.
+
+![Application Progress overview](images/progress-overview.png)
+
+#### Updating an Individual Application
+
+1. Locate the application in the **Active applications** table.
+2. Open the dropdown under **Current stage** and select the appropriate recruitment stage.
+3. Specify the effective date of the stage change and follow any confirmation prompts.
+4. If the desired stage is not available, select **+ Add custom stage...** to create a custom recruitment stage.
+
+![Individual stage update](images/progress-stage-update.png)
+
+#### Updating Multiple Applications
+
+1. Click **Bulk update** in the Active applications section.
+2. Select the checkboxes beside the applications to update, or select all filtered active applications.
+3. Choose the destination recruitment stage and specify the effective date.
+4. Click **Update selected** and confirm the operation.
+5. Click **Done editing** to exit bulk editing mode.
+
+![Bulk stage update](images/progress-bulk-update.png)
+
+#### Managing Completed Applications
+
+Applications marked as **Offer**, **Rejected**, or **Ghosted** are automatically moved to the Completed applications section.
+
+1. Expand **Completed applications** below the active applications table.
+2. Click **View details** to review an application's information and recruitment history.
+3. If an application needs to be reopened, click **Return to active** and follow the confirmation prompt.
+
+![Completed applications](images/progress-completed.png)
+
 
 ### Historical Timeline
 

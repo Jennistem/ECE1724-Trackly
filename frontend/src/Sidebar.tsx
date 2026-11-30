@@ -331,7 +331,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
 
     return (
         <>
-            <aside className="trackly-app-sidebar sticky top-0 self-start shrink-0 z-[100] h-dvh">
+            <aside className="trackly-app-sidebar sticky top-0 self-start shrink-0 z-[100] h-dvh font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',sans-serif] text-[14px] leading-[1.6] tracking-normal [color-scheme:light]">
                 <div>
                     <div className="trackly-app-brand">
                         <img src="/trackly-logo.svg" alt="Trackly" />

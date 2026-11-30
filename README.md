@@ -356,19 +356,26 @@ Unclassified applications remain included in overall application statistics. Mis
 
 <!-- TODO: Monica -->
 
+
 ## Individual Contributions
 
-- **Dongxuan (Jennifer) Xie:**
+- **Dongxuan (Jennifer) Xie**
+  - Developed the Application Progress and shared Job Details modules, including individual and bulk stage updates, custom stages, timeline management, and application notes.
+  - Designed and implemented Outcome Analytics, including automated job classification, manual classification overrides, sample-adjusted outcome rates, and personalized insights.
+  - Contributed to database design, cross-module integration, UI refinement, and integration testing.
 
-  <!-- TODO: Jennifer -->
+- **Yunxi (Freya) Ran**
+  - Developed the Job List module, including job creation, viewing, editing, deletion, filtering, and sorting.
+  - Implemented CSV import and downloadable templates, including input validation, duplicate detection, and import feedback.
+  - Contributed to cross-module integration, usability testing, and UI refinement.
 
-- **Yunxi (Freya) Ran:**
+- **Zuyu (Monica) Fu**
+  - Developed session-based authentication, authorization, and account management functionality.
+  - Implemented application attachment management using Cloudflare R2, including file uploads, downloads, and associated database records.
+  - Developed the shared sidebar and account settings interface, and contributed to system integration and configuration.
 
-  <!-- TODO: Jennifer — Confirm contributions with Freya. -->
+All three members contributed to frontend and backend development, architectural discussions, collaborative testing, project documentation, and final delivery preparation.
 
-- **Zuyu (Monica) Fu:**
-
-  <!-- TODO: Jennifer — Confirm contributions with Monica. -->
 
 ## AI Summary
 

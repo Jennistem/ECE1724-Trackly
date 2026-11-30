@@ -41,31 +41,15 @@ Trackly uses a separate React frontend and Node.js/Express backend, both written
 
 ## Features
 
-<!-- TODO: Monica — Add individually developed features. -->
+- **User Authentication and Account Management**
+  - Users can register and log in with a unique username and password.
+  - Duplicate usernames are not allowed during registration or username changes.
+  - Passwords are hashed using bcrypt, and session-based authentication maintains login status.
+  - User ID-based authorization ensures that users can only access their own application data.
+  - Users can change their username and password, manage their profile pictures, and log out through the account menu.
 
-- **Job Record Management**
-  - Users can add job opportunities manually. New jobs start as Planned. Company and position are required, while location, industry, category, salary, deadline, application URL, and description are optional.
-  - Users can edit Planned jobs. Trackly validates required fields and any supplied deadline or application URL, and shows validation errors in the form. Users can also permanently delete Planned jobs after confirmation, which removes their application history.
-  - Users can open the shared Job Details view from either list and navigate back to the Job List.
 
-- **Job List Organization**
-  - The Job List shows Planned jobs first, followed by a collapsible **Previously applied jobs** section. Each section has its own record count, pagination, and adjustable page size.
-  - Search, filters, and sorting apply only to the **Planned** list. Users can search by position or company, filter by location and category, and choose **Default order**, **Deadline first**, or **Company name**. Company names sort alphabetically.
-
-- **Application Status Changes**
-  - Marking a Planned job as Applied from its stage dropdown records a timeline event with today’s date. Once its stage changes to Applied, the job moves to **Previously applied jobs** and can be tracked in **Application Progress**.
-  - Users can return a previously applied job to Planned after confirmation. The job moves back to the Planned list and retains its application history.
-
-- **Bulk Job Actions**
-  - With **Select jobs**, users can select individual Planned jobs, all jobs on the current Planned page, or all Planned jobs that match the filters across pages.
-  - Users can choose a shared effective date of today or an earlier date to mark one or more selected jobs as Applied, then confirm the update. If Trackly saves an Applied event dated before an existing timeline event, it adds it to the job’s history, keeps the job in its current stage, and displays a message explaining the result.
-  - Users can also permanently delete selected Planned jobs after confirmation. Both bulk actions report failures by job and preserve successful changes.
-
-- **Bulk CSV Import**
-  - Users can download a CSV template, fill it in, and upload it to add multiple jobs as Planned. The importer validates the file headers, the required fields in each row, and any supplied deadlines and application URLs.
-  - Trackly maps the columns to their corresponding job fields and preserves the wording users enter, including titles and categories, while trimming surrounding whitespace.
-  - Once the file passes validation, Trackly skips invalid rows and duplicates. It checks for duplicates within the upload and against the user’s existing jobs, preserving matching records and their application histories.
-  - After a successful import, the Job List reports how many records were imported or skipped and explains why each record was skipped.
+<!-- TODO: Freya — Add individually developed features. -->
 
 - **Application Progress Tracking**
   - Users can track applications through predefined recruitment stages, including Planned, Applied, Online Assessment, Interview Invitation, Interview, Offer, Rejected, and Ghosted.
@@ -74,12 +58,24 @@ Trackly uses a separate React frontend and Node.js/Express backend, both written
   - Users can update individual applications or perform bulk stage updates on active applications.
   - Confirmation prompts help prevent unintended backward stage transitions.
 
+
 - **Application Timeline Management**
   - Each application maintains a chronological history of recruitment stages with their corresponding effective dates.
   - Users can record historical milestones, correct event dates, and delete incorrect timeline entries.
   - Historical events can be added without overwriting the current recruitment stage.
   - The current stage is recalculated when timeline modifications affect the latest chronological event.
   - Application records and timeline events are maintained through a one-to-many database relationship, preserving recruitment history for subsequent outcome analysis.
+
+
+
+- **Cloud Storage and Attachment Management**
+  - Each job application has its own attachment section on the Job Details page, where users can upload, download, and delete supporting documents, as well as preview supported file types.
+  - Profile pictures and application attachments are stored in Cloudflare R2 instead of the local file system.
+  - File metadata and storage keys are maintained in PostgreSQL through Prisma.
+  - Backend authentication and ownership checks restrict file access to authorized users.
+  - Deleted attachments are removed from both cloud storage and the database.
+
+
 
 - **Outcome Analytics**
   - Provides an analytical dashboard displaying online assessment, interview, and offer rates across submitted applications.
@@ -99,86 +95,82 @@ Trackly uses a separate React frontend and Node.js/Express backend, both written
 
 ## User Guide
 
-<!-- TODO: Monica — Add instructions for individually developed features. -->
+### User Authentication and Account Management
 
-### Job List
+#### Registration and Login
 
-After a successful sign-in, Trackly automatically redirects users to **Job List**. For a new account, the **Planned** list displays **No jobs to display.** Click **+ Add job** to save one opportunity, or use **Download template** and **Import CSV** to add several at once. Both methods create Planned jobs.
+1. Open the Trackly login page.
+2. Click **Register** to create a new account.
+3. Enter a username and password.
+4. Log in using the registered username and password.
 
-![Job List after signing in to a new account](images/job-list-empty.png)
+**Registration Requirements:**
+- The username must be unique.
+- The password must be at least 8 characters long.
 
-#### Adding a Job Manually
+![Registration page](images/register.png)
 
-1. Click **+ Add job**. Enter **Company name** and **Position title**. Add a location and job category if useful.
+![Login page](images/login.png)
 
-   ![Add job form with the required fields visible](images/job-list-add-job.png)
+#### Managing Account Settings
 
-2. Expand **More job details** to enter optional information such as the industry, salary, application deadline, application link, or job description. An application link must use HTTP or HTTPS.
+1. Click the settings icon beside the username at the bottom of the navigation sidebar.
+2. Select the desired option from the **Account Settings** menu.
 
-   ![Optional fields in More job details](images/job-list-add-job-more-details.png)
+![Account Settings](images/account-settings.png)
 
-3. Click **Add as Planned**. The new position appears in the Planned list.
+**Change Username**
 
-#### Importing Jobs from CSV
+1. Click **Change Username**.
+2. Enter a new username and save the changes.
 
-1. Click **Download template**. Open the CSV in a spreadsheet editor, keep the header row, and enter one opportunity per row.
-2. Fill in **Company** and **Position** for every row. Leave unused optional cells blank. Enter deadlines as `YYYY-MM-DD` and use HTTP or HTTPS for application URLs.
+The new username must be unique and cannot be the same as the current username.
 
-   ![Example of a filled CSV template](images/job-list-csv-template.png)
+![Change Username](images/change-username.png)
 
-3. Save the completed file as a CSV of 1 MB or less. Click **Import CSV** and choose the file.
-4. Review the imported and skipped counts. If any records were skipped, expand **View skipped records** to see why. Correct invalid rows as needed and upload the corrected CSV.
+**Change Password**
 
-   ![CSV import results with the reason a record was skipped](images/job-list-csv-import.png)
+1. Click **Change Password**.
+2. Enter the current password.
+3. Enter and confirm the new password.
+4. Save the changes.
 
-In this example, **Record 4** is row 5 in the spreadsheet because the header row is excluded from the import count.
+The current password must be correct. The new password must be at least 8 characters long and different from the current password. The new password and confirmation must match.
 
-Accepted rows appear as Planned jobs. Trackly maps the CSV columns to their matching job fields, trims surrounding whitespace, and leaves existing jobs intact when it skips duplicates. If the import succeeds and the list cannot refresh, reload the page to see the imported jobs.
+![Change Password](images/change-password.png)
 
-#### Finding and Viewing Saved Jobs
+**Profile Photo**
 
-1. Find newly added jobs under **Planned**. Use **Search jobs or companies** to find a position or company. Choose a location or category to narrow the results.
-2. Choose **Deadline first** to sort jobs with deadlines from earliest to latest. With Canadian or US English browser settings, jobs without a deadline appear at the top of the list. Choose **Company name** to sort alphabetically or **Default order** to restore the original order.
-3. Use **Rows per page** to show 5, 8, 10, or 20 jobs and **Previous** or **Next** to change pages. The Planned and **Previously applied jobs** lists have separate pagination. Search, filters, and sorting apply only to Planned jobs.
-4. Click a position title or **View details** to open the shared Job Details page. Click **Back to Job List** to return.
+1. Click **Profile Photo** in the Account Settings menu.
+2. Click **Change Photo** to upload or replace the profile picture.
+3. Click **Download** to save the current profile picture to your device.
+4. Click **Remove** to delete the current profile picture.
 
-![Job List overview](images/job-list-overview.png)
+![Profile Photo](images/profile-photo.png)
 
-#### Marking a Job as Applied
+**Logout**
 
-1. After submitting an application outside Trackly, find the job in the **Planned** list.
-2. To record the application with today’s date, open the job’s **Current stage** dropdown and select **Applied**.
+Click **Logout** to end the current session and return to the login page.
 
-   ![Applied option in the Current stage dropdown](images/job-list-mark-applied.png)
 
-3. Expand **Previously applied jobs** to see the updated job in the Job List, or open **Application Progress** to track it.
+### Application Attachment Management
 
-To record an earlier application date, select the job with **Select jobs** and follow the stage update steps under **Updating or Deleting Multiple Planned Jobs**.
+1. Navigate to **Job List** or **Application Progress**.
+2. Click **View details** beside the desired job application.
+3. Locate the **Application attachments** section.
+4. Click **+ Upload File** to upload resumes, cover letters, or other supporting documents.
+5. Manage uploaded attachments using the following options:
+   - **Preview:** Preview supported file types directly in the application.
+   - **Download:** Save the file to your device.
+   - **Delete:** Remove the file from the job application.
 
-#### Updating or Deleting Multiple Planned Jobs
+**Upload Requirements:**
+- Supported file types: PDF, Word, TXT, images, Excel, CSV, and PPTX.
+- Maximum file size: 5 MB per file.
 
-1. In the **Planned** section, click **Select jobs**. Select individual rows, use the header checkbox to select the current page, or choose **Select all … filtered planned jobs** to select all matching jobs across pages.
-2. To mark the selected jobs as Applied, set the **Effective date** to today or an earlier date. Click **Mark as Applied**, review the number of jobs and the date, and click **Confirm update**.
-3. To permanently delete selected Planned jobs, click the trash icon in the selection toolbar and confirm.
-4. Review the result. If some operations fail, Trackly identifies the affected jobs and keeps the changes that succeeded. Use **Clear selection** to clear the selection or **Done selecting** to exit selection mode.
+![Attachment Management](images/attachment-management.png)
 
-Selections carry across pages. Changing the search, location, or category clears the selection. If Trackly saves an Applied event dated earlier than a job’s latest timeline event, it keeps the job’s current stage and shows a message explaining that the event was recorded.
-
-![Bulk toolbar with Planned jobs selected and the effective date picker open](images/job-list-bulk-actions.png)
-
-#### Returning a Job to Planned
-
-1. Expand **Previously applied jobs** below the Planned list.
-2. Find the job, click **Return to Planned**, and confirm the change.
-3. Find the job again in the **Planned** list. Clear the search or filters if they hide it. Click **View details** to review its existing application history.
-
-![Returning a previously applied job to Planned](images/job-list-return-to-planned.png)
-
-#### Editing or Deleting a Saved Job
-
-1. To edit a Planned job, click the pencil icon in its row, update the fields, and click **Save changes**.
-2. To edit a job in **Previously applied jobs**, click **View details** and use **Edit** in **Job information**. Click **Save changes** when finished.
-3. To permanently delete a job, use the trash icon in its Planned row and confirm. If the job is in **Previously applied jobs**, return it to Planned first. Deleting the job also removes its application history.
+<!-- TODO: Freya — Add instructions for individually developed features. -->
 
 
 ### Application Progress

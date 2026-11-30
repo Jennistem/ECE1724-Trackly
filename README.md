@@ -19,21 +19,53 @@ Trackly is a full-stack web application for managing job opportunities, tracking
 
 ## Motivation
 
-<!-- TODO: Freya -->
+Job seekers who apply to a large number of positions must evaluate opportunities across employers while managing overlapping deadlines and different recruitment processes. This challenge is particularly pronounced for final-year students and recent graduates during large-scale hiring cycles, such as China’s fall recruitment season and North American new-graduate hiring programs. As their applications progress, applicants also need to understand which types of roles lead to assessments, interviews, or offers so they can decide where to focus their efforts.
+
+Spreadsheets can accommodate large collections of job postings, but keeping records current and comparing outcomes across roles often requires substantial manual effort. Dedicated application trackers can simplify progress tracking, yet applicants may still need to prioritize opportunities and analyze their results separately. Trackly aims to address this gap by integrating opportunity management, application tracking, and outcome analysis in a single platform.
 
 ## Objectives
 
-<!-- TODO: Freya -->
+- **Organize and prioritize opportunities.** Save jobs individually or import them using a CSV template. Use search, filters, and deadline sorting to decide which opportunities to pursue.
+- **Track applications through recruitment.** Move saved jobs from Planned to Applied, record milestones in a dated timeline, and use custom stages to reflect different hiring processes. Keep notes and relevant documents with each job.
+- **Measure overall application outcomes.** Review online assessment, interview, and offer rates across submitted applications.
+- **Compare outcomes by career field and role.** Examine how recruitment outcomes vary across broad career fields and specific roles to inform which opportunities to prioritize in future applications.
 
 ## Technical Stack and Architecture
 
-<!-- TODO: Freya -->
+Trackly uses a separate React frontend and Node.js/Express backend, both written in TypeScript. The frontend communicates with the backend through [REST API endpoints](api-docs.md) for authentication, job records, application progress, outcome analytics, and attachments. During local development, Vite proxies requests under `/api` to Express.
+
+- **Frontend.** Vite provides the development server and build tooling. React Router handles navigation between Job List, Application Progress, Job Details, and Outcome Analytics. Tailwind CSS and shadcn/ui components provide styling and reusable controls, and Recharts renders the analytics charts.
+- **Backend.** Express handles request validation, authorization, and application logic. The server uses `csv-parse` to read CSV imports, validates rows, checks for duplicates, and saves valid new jobs as Planned. The backend calculates recruitment outcome rates from application records and stage histories. It uses rule-based job title classification to group applications by career field and role, then computes observed and adjusted rates for category comparisons.
+- **Database and authentication.** PostgreSQL stores users, job records, stage definitions, stage events, and attachment metadata. The backend uses Prisma for queries and schema migrations. Job List and Application Progress share the same job record, which stores the current stage and links to a dated event history. Passwords are hashed with bcryptjs, and `express-session` uses `connect-pg-simple` to store sessions in PostgreSQL. Protected routes use the session to enforce record ownership.
+- **Cloud storage.** Cloudflare R2 stores application attachments and profile images. Express processes multipart uploads with Multer and accesses R2 through the S3-compatible AWS SDK. PostgreSQL stores object keys and file metadata, and Express checks ownership before serving or deleting job attachments.
 
 ## Features
 
 <!-- TODO: Monica — Add individually developed features. -->
 
-<!-- TODO: Freya — Add individually developed features. -->
+- **Job Record Management**
+  - Users can add job opportunities manually. New jobs start as Planned. Company and position are required, while location, industry, category, salary, deadline, application URL, and description are optional.
+  - Users can edit Planned jobs. Trackly validates required fields and any supplied deadline or application URL, and shows validation errors in the form. Users can also permanently delete Planned jobs after confirmation, which removes their application history.
+  - Users can open the shared Job Details view from either list and navigate back to the Job List.
+
+- **Job List Organization**
+  - The Job List shows Planned jobs first, followed by a collapsible **Previously applied jobs** section. Each section has its own record count, pagination, and adjustable page size.
+  - Search, filters, and sorting apply only to the **Planned** list. Users can search by position or company, filter by location and category, and choose **Default order**, **Deadline first**, or **Company name**. Company names sort alphabetically.
+
+- **Application Status Changes**
+  - Marking a Planned job as Applied from its stage dropdown records a timeline event with today’s date. Once its stage changes to Applied, the job moves to **Previously applied jobs** and can be tracked in **Application Progress**.
+  - Users can return a previously applied job to Planned after confirmation. The job moves back to the Planned list and retains its application history.
+
+- **Bulk Job Actions**
+  - With **Select jobs**, users can select individual Planned jobs, all jobs on the current Planned page, or all Planned jobs that match the filters across pages.
+  - Users can choose a shared effective date of today or an earlier date to mark one or more selected jobs as Applied, then confirm the update. If Trackly saves an Applied event dated before an existing timeline event, it adds it to the job’s history, keeps the job in its current stage, and displays a message explaining the result.
+  - Users can also permanently delete selected Planned jobs after confirmation. Both bulk actions report failures by job and preserve successful changes.
+
+- **Bulk CSV Import**
+  - Users can download a CSV template, fill it in, and upload it to add multiple jobs as Planned. The importer validates the file headers, the required fields in each row, and any supplied deadlines and application URLs.
+  - Trackly maps the columns to their corresponding job fields and preserves the wording users enter, including titles and categories, while trimming surrounding whitespace.
+  - Once the file passes validation, Trackly skips invalid rows and duplicates. It checks for duplicates within the upload and against the user’s existing jobs, preserving matching records and their application histories.
+  - After a successful import, the Job List reports how many records were imported or skipped and explains why each record was skipped.
 
 - **Application Progress Tracking**
   - Users can track applications through predefined recruitment stages, including Planned, Applied, Online Assessment, Interview Invitation, Interview, Offer, Rejected, and Ghosted.
@@ -42,8 +74,6 @@ Trackly is a full-stack web application for managing job opportunities, tracking
   - Users can update individual applications or perform bulk stage updates on active applications.
   - Confirmation prompts help prevent unintended backward stage transitions.
 
-
-
 - **Application Timeline Management**
   - Each application maintains a chronological history of recruitment stages with their corresponding effective dates.
   - Users can record historical milestones, correct event dates, and delete incorrect timeline entries.
@@ -51,17 +81,12 @@ Trackly is a full-stack web application for managing job opportunities, tracking
   - The current stage is recalculated when timeline modifications affect the latest chronological event.
   - Application records and timeline events are maintained through a one-to-many database relationship, preserving recruitment history for subsequent outcome analysis.
 
-
-
-
 - **Outcome Analytics**
   - Provides an analytical dashboard displaying online assessment, interview, and offer rates across submitted applications.
   - Calculates recruitment outcomes using both current stages and historical timeline events, preventing previously achieved milestones from being overlooked.
   - Visualizes recruitment outcomes through interactive Recharts visualizations, including category comparisons and a recruitment funnel.
   - Supports outcome comparisons across broad career fields and specific job roles.
   - Identifies data quality issues, such as incomplete recruitment histories and unclassified applications, to improve the reliability of the analysis.
-
-
 
 - **Job Classification and Personalized Insights**
   - Automatically classifies job titles into a hierarchical taxonomy of career fields and specific roles using a deterministic, rule-based classification algorithm.
@@ -76,7 +101,84 @@ Trackly is a full-stack web application for managing job opportunities, tracking
 
 <!-- TODO: Monica — Add instructions for individually developed features. -->
 
-<!-- TODO: Freya — Add instructions for individually developed features. -->
+### Job List
+
+After a successful sign-in, Trackly automatically redirects users to **Job List**. For a new account, the **Planned** list displays **No jobs to display.** Click **+ Add job** to save one opportunity, or use **Download template** and **Import CSV** to add several at once. Both methods create Planned jobs.
+
+![Job List after signing in to a new account](images/job-list-empty.png)
+
+#### Adding a Job Manually
+
+1. Click **+ Add job**. Enter **Company name** and **Position title**. Add a location and job category if useful.
+
+   ![Add job form with the required fields visible](images/job-list-add-job.png)
+
+2. Expand **More job details** to enter optional information such as the industry, salary, application deadline, application link, or job description. An application link must use HTTP or HTTPS.
+
+   ![Optional fields in More job details](images/job-list-add-job-more-details.png)
+
+3. Click **Add as Planned**. The new position appears in the Planned list.
+
+#### Importing Jobs from CSV
+
+1. Click **Download template**. Open the CSV in a spreadsheet editor, keep the header row, and enter one opportunity per row.
+2. Fill in **Company** and **Position** for every row. Leave unused optional cells blank. Enter deadlines as `YYYY-MM-DD` and use HTTP or HTTPS for application URLs.
+
+   ![Example of a filled CSV template](images/job-list-csv-template.png)
+
+3. Save the completed file as a CSV of 1 MB or less. Click **Import CSV** and choose the file.
+4. Review the imported and skipped counts. If any records were skipped, expand **View skipped records** to see why. Correct invalid rows as needed and upload the corrected CSV.
+
+   ![CSV import results with the reason a record was skipped](images/job-list-csv-import.png)
+
+In this example, **Record 4** is row 5 in the spreadsheet because the header row is excluded from the import count.
+
+Accepted rows appear as Planned jobs. Trackly maps the CSV columns to their matching job fields, trims surrounding whitespace, and leaves existing jobs intact when it skips duplicates. If the import succeeds and the list cannot refresh, reload the page to see the imported jobs.
+
+#### Finding and Viewing Saved Jobs
+
+1. Find newly added jobs under **Planned**. Use **Search jobs or companies** to find a position or company. Choose a location or category to narrow the results.
+2. Choose **Deadline first** to sort jobs with deadlines from earliest to latest. With Canadian or US English browser settings, jobs without a deadline appear at the top of the list. Choose **Company name** to sort alphabetically or **Default order** to restore the original order.
+3. Use **Rows per page** to show 5, 8, 10, or 20 jobs and **Previous** or **Next** to change pages. The Planned and **Previously applied jobs** lists have separate pagination. Search, filters, and sorting apply only to Planned jobs.
+4. Click a position title or **View details** to open the shared Job Details page. Click **Back to Job List** to return.
+
+![Job List overview](images/job-list-overview.png)
+
+#### Marking a Job as Applied
+
+1. After submitting an application outside Trackly, find the job in the **Planned** list.
+2. To record the application with today’s date, open the job’s **Current stage** dropdown and select **Applied**.
+
+   ![Applied option in the Current stage dropdown](images/job-list-mark-applied.png)
+
+3. Expand **Previously applied jobs** to see the updated job in the Job List, or open **Application Progress** to track it.
+
+To record an earlier application date, select the job with **Select jobs** and follow the stage update steps under **Updating or Deleting Multiple Planned Jobs**.
+
+#### Updating or Deleting Multiple Planned Jobs
+
+1. In the **Planned** section, click **Select jobs**. Select individual rows, use the header checkbox to select the current page, or choose **Select all … filtered planned jobs** to select all matching jobs across pages.
+2. To mark the selected jobs as Applied, set the **Effective date** to today or an earlier date. Click **Mark as Applied**, review the number of jobs and the date, and click **Confirm update**.
+3. To permanently delete selected Planned jobs, click the trash icon in the selection toolbar and confirm.
+4. Review the result. If some operations fail, Trackly identifies the affected jobs and keeps the changes that succeeded. Use **Clear selection** to clear the selection or **Done selecting** to exit selection mode.
+
+Selections carry across pages. Changing the search, location, or category clears the selection. If Trackly saves an Applied event dated earlier than a job’s latest timeline event, it keeps the job’s current stage and shows a message explaining that the event was recorded.
+
+![Bulk toolbar with Planned jobs selected and the effective date picker open](images/job-list-bulk-actions.png)
+
+#### Returning a Job to Planned
+
+1. Expand **Previously applied jobs** below the Planned list.
+2. Find the job, click **Return to Planned**, and confirm the change.
+3. Find the job again in the **Planned** list. Clear the search or filters if they hide it. Click **View details** to review its existing application history.
+
+![Returning a previously applied job to Planned](images/job-list-return-to-planned.png)
+
+#### Editing or Deleting a Saved Job
+
+1. To edit a Planned job, click the pencil icon in its row, update the fields, and click **Save changes**.
+2. To edit a job in **Previously applied jobs**, click **View details** and use **Edit** in **Job information**. Click **Save changes** when finished.
+3. To permanently delete a job, use the trash icon in its Planned row and confirm. If the job is in **Previously applied jobs**, return it to Planned first. Deleting the job also removes its application history.
 
 
 ### Application Progress

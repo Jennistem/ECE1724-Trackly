@@ -40,21 +40,27 @@ This approach reduces the influence of extreme observed rates in categories with
 - Recognized that smoothing alone does not establish statistical significance or predictive reliability. Added sample-size indicators, methodological explanations, and minimum evidence requirements for personalized insights. The interface explicitly describes adjusted rates as smoothed estimates rather than predictions or guarantees.
 
 
-## Session 2: [Session Title]
+## Session 2: Defining the Scope of Job List Filters
 
 **Contributor:** Yunxi (Freya) Ran
 
 ### Prompt
 
-<!-- TODO: Freya -->
+While testing Job List, I noticed that the Category dropdown showed options that had no matches in the Planned table. At first, I thought the filter was broken. Then I realized the matching jobs were in **Previously applied jobs**, which is collapsed by default. The filters at the top applied to both sections, even though only the Planned table was visible, which was confusing.
+
+Should the top filters apply only to **Planned** jobs? If so, should **Previously applied jobs** have its own search and filters, as users might want to find a job they have already applied to?
 
 ### AI Response
 
-<!-- TODO: Freya -->
+The AI suggested using the full **Planned** list for both the filter options and the results. It recommended building the **Location** and **Category** dropdowns before pagination so the available options stay consistent across pages. For example, **Data Analysis** should appear in the dropdown only when at least one Planned job belongs to that category.
+
+The AI explained that the need for separate filters depends on how users use **Previously applied jobs**. They might expand it to confirm that a job moved to **Applied**, reopen its details, or check a recent stage change. The AI pointed out that users can already find jobs they have applied to using the search bar and filters in **Application Progress**. It recommended using that page for routine searches and adding separate filters to **Previously applied jobs** only if user testing showed that users also needed to search from **Job List**.
 
 ### What Your Team Did With It
 
-<!-- TODO: Freya -->
+- We limited the top search and filters to **Planned** jobs and generated the **Location** and **Category** dropdown options from that same list. This aligned the available filter options with the jobs in the Planned table across pages.
+- The discussion helped us clarify the purpose of each page. **Job List** is mainly for organizing opportunities before applying, and **Application Progress** is for tracking submitted applications. Once we considered how a user would find an older application and check its current stage, we saw that Application Progress already supported that workflow. We left **Previously applied jobs** without a separate filter bar.
+- We also considered why someone might need to find an applied job while still on **Job List**. The most time-sensitive case we identified was accidentally marking a job as **Applied**. The user would likely remember which job they had just moved and want to correct it immediately. We added a **Return to Planned** action with confirmation to each row in **Previously applied jobs** so users can correct the status without leaving the page.
 
 ## Session 3: [Session Title]
 

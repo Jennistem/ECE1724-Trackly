@@ -68,12 +68,27 @@ The AI explained that the need for separate filters depends on how users use **P
 
 ### Prompt
 
-<!-- TODO: Monica -->
+During the development of Trackly, I had difficulty implementing user data isolation. Every time I added a job to one account, the same job also appeared in another account, even though users could register and log in with different accounts.
+
+Later, during team testing, we found a similar issue. Although the data on the Job List page was correctly isolated, the Application Progress page still shared data across different user accounts.
+
+Why does this happen even when authentication is already implemented? How can we use session-based authentication and Prisma to ensure that user data is properly isolated across all pages and that users can only access and manage their own data?
 
 ### AI Response
 
-<!-- TODO: Monica -->
+The AI first explained the overall structure of authentication and authorization, including how the frontend, Express backend, session, and PostgreSQL database work together. It explained that successful login does not automatically ensure user data isolation.
+
+The AI suggested focusing on the following areas:
+
+- Check whether the backend correctly retrieves the current user's ID from the session.
+- Check whether each job record is associated with the correct user ID when it is created.
+- Check whether Prisma queries filter records by the current user's ID instead of retrieving all records from the database.
+- Review the backend API routes used by Job List, Application Progress, and Job Details to ensure that users can only access and manage their own job records, timeline events, and notes.
+
+The AI also recommended testing with different user accounts to identify which pages or API routes were missing user ownership checks.
 
 ### What Your Team Did With It
 
-<!-- TODO: Monica -->
+- We followed the AI's suggestions and compared the backend API routes used by **Job List** and **Application Progress**, focusing on how the user ID was retrieved from the session and used in Prisma queries. The difference between the two pages suggested that user ID filtering was not consistently applied. Although Job List correctly separated records by user, Application Progress still displayed shared data. This helped us realize that fixing data isolation on one page did not guarantee that the entire application was protected.
+- Instead of only fixing Application Progress, we reviewed the authorization logic across **Job List**, **Application Progress**, **Job Details**, and **Outcome Analytics**. We also extended ownership checks to profile photos and application attachments stored in Cloudflare R2. We chose to enforce access control at the backend rather than simply hiding other users' data on the frontend, because users could still send requests directly to the backend APIs.
+- To verify the changes, we created five different user accounts with different job records, application stages, personal notes, profile photos, and attachments. We switched between accounts and checked whether adding jobs, updating application stages, or managing files in one account affected another account. We also checked whether Outcome Analytics reflected only the current user's application data. 

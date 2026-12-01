@@ -5,7 +5,102 @@
 
 ## Authentication API
 
-<!-- TODO: Monica -->
+The authentication API uses session-based authentication for account management. Registration and login do not require an existing session. Account information, username changes, password changes, and profile photo management require an authenticated session.
+
+Passwords are hashed using bcrypt. Successful login creates a new session containing the authenticated user's ID. The session cookie is HTTP-only and has a rolling expiration of two hours. Explicit API errors are returned as JSON objects containing an `error` string.
+
+- **POST /api/auth/register**
+
+  - Create a new user account with a unique username and password.
+  - Request Body:
+    - `username` (string): Non-empty and unique username. Leading and trailing whitespace is removed.
+    - `password` (string): Password with at least 8 characters.
+  - Response:
+    - 201 Created: Registration confirmation and user information containing `id` and `username`.
+    - 400 Bad Request: Invalid username or password.
+    - 409 Conflict: Username already exists.
+    - 500 Internal Server Error: Registration failed.
+
+- **POST /api/auth/login**
+
+  - Authenticate a user and establish a new session.
+  - Request Body:
+    - `username` (string): Registered username.
+    - `password` (string): Account password.
+  - Response:
+    - 200 OK: Login confirmation and user information containing `id` and `username`.
+    - 400 Bad Request: Missing or invalid request fields.
+    - 401 Unauthorized: Incorrect username or password.
+    - 500 Internal Server Error: Login or session creation failed.
+
+- **GET /api/auth/me**
+
+  - Get the current authenticated user's account information.
+  - Response:
+    - 200 OK: A JSON object containing `user` with `id` and `username`.
+    - 401 Unauthorized: No valid session or user not found.
+    - 500 Internal Server Error: Failed to retrieve user information.
+
+- **POST /api/auth/logout**
+
+  - Destroy the current session and clear the session cookie.
+  - Response:
+    - 200 OK: Logout confirmation message.
+    - 500 Internal Server Error: Logout failed.
+
+- **PATCH /api/auth/username**
+
+  - Update the current user's username.
+  - Request Body:
+    - `username` (string): Non-empty username with a maximum of 50 characters after trimming. It must not belong to another user.
+  - Response:
+    - 200 OK: Confirmation message and updated user information.
+    - 400 Bad Request: Invalid username or username exceeding the length limit.
+    - 401 Unauthorized: No authenticated session.
+    - 409 Conflict: Username already belongs to another user.
+    - 500 Internal Server Error: Failed to update username.
+
+- **PATCH /api/auth/password**
+
+  - Update the current user's password after verifying the existing password.
+  - Request Body:
+    - `currentPassword` (string): Current account password.
+    - `newPassword` (string): New password with at least 8 characters, different from the current password.
+  - Response:
+    - 200 OK: Password update confirmation message.
+    - 400 Bad Request: Invalid request fields, password shorter than 8 characters, or new password matching the current password.
+    - 401 Unauthorized: No valid session, user not found, or incorrect current password.
+    - 500 Internal Server Error: Failed to update password.
+
+- **POST /api/auth/avatar**
+
+  - Upload or replace the current user's profile photo. The image is stored in Cloudflare R2, while its storage key and MIME type are maintained in PostgreSQL. The server attempts to remove the previous image when it is replaced.
+  - Request Body:
+    - Content-Type: `multipart/form-data`.
+    - `avatar` (file): A valid JPG, PNG, or WebP image with a maximum size of 2 MB.
+  - Response:
+    - 200 OK: Profile photo update confirmation message.
+    - 400 Bad Request: Missing image, unsupported or invalid image format, file exceeding the size limit, or invalid upload.
+    - 401 Unauthorized: No valid session or user not found.
+    - 500 Internal Server Error: Failed to save the profile photo.
+
+- **GET /api/auth/avatar**
+
+  - Retrieve the current user's profile photo from Cloudflare R2 for display or download.
+  - Response:
+    - 200 OK: Binary image data with the corresponding image Content-Type.
+    - 401 Unauthorized: No authenticated session.
+    - 404 Not Found: No profile photo available.
+    - 500 Internal Server Error: Failed to retrieve the profile photo.
+
+- **DELETE /api/auth/avatar**
+
+  - Remove the current user's profile photo information from PostgreSQL and attempt to delete the corresponding file from Cloudflare R2.
+  - Response:
+    - 204 No Content: Profile photo successfully removed from the account.
+    - 401 Unauthorized: No valid session or user not found.
+    - 409 Conflict: Profile photo changed during the operation. Retry the request.
+    - 500 Internal Server Error: Failed to remove the profile photo.
 
 ## Job Management and CSV Import API
 
@@ -80,8 +175,72 @@ Job records include `id`, `stage`, and the saved job details. In JSON responses,
 
 ## File Attachment API
 
-<!-- TODO: Monica -->
+All endpoints under `/api/attachments` require an authenticated user session. The backend verifies job ownership before allowing users to list, upload, download, preview, or delete attachments. Users can only manage attachments associated with their own job records.
 
+Unauthenticated requests return `401 Unauthorized`. Requests for jobs or attachments that do not belong to the current user return `404 Not Found`.
+
+All job IDs and attachment IDs must be positive integers no greater than 2,147,483,647.
+
+**File upload requirements**
+
+- Maximum file size: 5 MB per file.
+- Only one file can be uploaded per request.
+- Supported file extensions: `.pdf`, `.doc`, `.docx`, `.txt`, `.png`, `.jpg`, `.jpeg`, `.xlsx`, `.csv`, and `.pptx`.
+- The file extension must match an accepted MIME type.
+- File contents are stored in Cloudflare R2, while file metadata and storage keys are maintained in PostgreSQL through Prisma.
+
+**Attachment record responses**
+
+Attachment records include `id`, `jobId`, `filename`, `mimeType`, `size`, and `createdAt`. File size is returned in bytes. Cloud storage keys are not exposed in attachment record responses.
+
+- **GET /api/attachments/jobs/:jobId**
+
+  - Get all attachments associated with a specific job owned by the current user. Attachments are returned in descending order of creation time.
+  - URL Parameters:
+    - `jobId` (integer): Job record ID.
+  - Response:
+    - 200 OK: JSON array of attachment records, or an empty array if no attachments exist.
+    - 400 Bad Request: Invalid job ID.
+    - 404 Not Found: Job not found or not owned by the current user.
+    - 500 Internal Server Error: Unexpected server error.
+
+- **POST /api/attachments/jobs/:jobId**
+
+  - Upload a supporting document to a specific job. The backend verifies job ownership, validates the file, uploads it to Cloudflare R2, and saves its metadata in PostgreSQL.
+  - URL Parameters:
+    - `jobId` (integer): Job record ID.
+  - Request Body:
+    - Content-Type: `multipart/form-data`.
+    - `file` (file): A supported file with a maximum size of 5 MB.
+  - Response:
+    - 201 Created: Newly created attachment record.
+    - 400 Bad Request: Invalid job ID, missing file, unsupported file type, file exceeding the size limit, or invalid upload.
+    - 404 Not Found: Job not found or not owned by the current user.
+    - 500 Internal Server Error: Failed to upload the file or save its metadata.
+
+- **GET /api/attachments/:id/file**
+
+  - Retrieve an attachment from Cloudflare R2 for download or PDF preview after verifying ownership.
+  - URL Parameters:
+    - `id` (integer): Attachment ID.
+  - Query Parameters:
+    - `preview` (optional): Set to `true` to display a PDF file inline. Other file types are returned as downloads.
+  - Response:
+    - 200 OK: Binary file data with the corresponding Content-Type and Content-Disposition headers.
+    - 400 Bad Request: Invalid attachment ID.
+    - 404 Not Found: Attachment not found, not owned by the current user, or file unavailable.
+    - 500 Internal Server Error: Failed to retrieve the file.
+
+- **DELETE /api/attachments/:id**
+
+  - Permanently delete an attachment owned by the current user. The backend removes the file from Cloudflare R2 and deletes its corresponding record from PostgreSQL.
+  - URL Parameters:
+    - `id` (integer): Attachment ID.
+  - Response:
+    - 204 No Content: Attachment successfully deleted.
+    - 400 Bad Request: Invalid attachment ID.
+    - 404 Not Found: Attachment not found or not owned by the current user.
+    - 500 Internal Server Error: Failed to delete the attachment.
 
 
 ## Application Progress API
@@ -249,5 +408,3 @@ All endpoints under `/api/progress` require an authenticated user session and ar
   - Response:
     - 200 OK: Number of updated records (`updatedCount`).
     - 500 Internal Server Error.
-
-

@@ -62,7 +62,7 @@ The AI explained that the need for separate filters depends on how users use **P
 - The discussion helped us clarify the purpose of each page. **Job List** is mainly for organizing opportunities before applying, and **Application Progress** is for tracking submitted applications. Once we considered how a user would find an older application and check its current stage, we saw that Application Progress already supported that workflow. We left **Previously applied jobs** without a separate filter bar.
 - We also considered why someone might need to find an applied job while still on **Job List**. The most time-sensitive case we identified was accidentally marking a job as **Applied**. The user would likely remember which job they had just moved and want to correct it immediately. We added a **Return to Planned** action with confirmation to each row in **Previously applied jobs** so users can correct the status without leaving the page.
 
-## Session 3: [Session Title]
+## Session 3: Implementing User Data Isolation and Access Control
 
 **Contributor:** Zuyu (Monica) Fu
 

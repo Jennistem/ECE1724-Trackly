@@ -445,9 +445,66 @@ Unclassified applications remain included in overall application statistics. Mis
 
 ## Development Guide
 
-<!-- TODO: Monica -->
+- Project structure
+  - The project contains two main folders: `frontend` and `backend`, which are the frontend and backend of the application respectively.
+  - The frontend is built with React, TypeScript, Vite, Tailwind CSS, and shadcn/ui.
+  - The backend is built with Express, TypeScript, PostgreSQL, and Prisma ORM.
+  - The dependencies are managed separately in each folder.
 
+- Environment setup and configuration
+  - Node.js and npm are required to be installed on your machine.
+  - PostgreSQL must be available and running.
+  - A Cloudflare R2 Object Storage bucket is required to store profile photos and application attachments.
+  - A `.env` file is required in the `backend` folder, which contains:
+    - Server and database:
+      - `DATABASE_URL`
+      - `SESSION_SECRET`
+    - Cloudflare R2 Storage:
+      - `R2_ENDPOINT`
+      - `R2_ACCESS_KEY_ID`
+      - `R2_SECRET_ACCESS_KEY`
+      - `R2_BUCKET_NAME`
+  - The `.env` file contains private credentials and should not be committed to GitHub.
+  - Details are provided in the following sections.
 
+- Database initialization
+  - Ensure PostgreSQL is available and running.
+  - Create a PostgreSQL database for the application.
+  - Ensure the database connection is configured in the `.env` file using `DATABASE_URL`.
+  - Run `npm install` in the `backend` folder to install the dependencies.
+  - Run `npx prisma migrate deploy` to apply the existing database migrations.
+  - Run `npx prisma generate` to generate the Prisma Client.
+
+- Session configuration
+  - Configure `SESSION_SECRET` in the `.env` file using a strong random string.
+  - User authentication is managed through Express sessions.
+  - Sessions are stored in PostgreSQL.
+
+- Cloud storage configuration
+  - Create a Cloudflare R2 Object Storage bucket.
+  - Generate R2 API credentials with read and write permissions for the bucket.
+  - Ensure the credentials are configured in the `.env` file.
+  - Required fields in the `.env` file:
+    - `R2_ENDPOINT`
+    - `R2_ACCESS_KEY_ID`
+    - `R2_SECRET_ACCESS_KEY`
+    - `R2_BUCKET_NAME`
+  - The storage region is set to `auto` in `backend/src/lib/r2.ts`.
+  - Keep the bucket private because file access is managed through authenticated backend APIs.
+  - Profile photos and application attachments are stored in Cloudflare R2, while file metadata and storage keys are maintained in PostgreSQL.
+
+- Local development and testing
+  - For backend:
+    - Run `npm install` in the `backend` folder to install the dependencies.
+    - Run `npm run dev` to start the backend development server.
+    - The backend runs at `http://localhost:3000`.
+  - For frontend:
+    - Run `npm install` in the `frontend` folder to install the dependencies.
+    - Run `npm run dev` to start the frontend development server.
+    - Open the local URL displayed in the terminal.
+  - Keep both development servers running while using the application.
+  - Register a new account and log in to test the application features.
+  
 ## Individual Contributions
 
 - **Dongxuan (Jennifer) Xie**

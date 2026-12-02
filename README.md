@@ -505,6 +505,18 @@ Unclassified applications remain included in overall application statistics. Mis
   - Keep both development servers running while using the application.
   - Register a new account and log in to test the application features.
   
+
+
+## AI Assistance & Verification
+
+AI assisted our team in designing sample-adjusted recruitment outcome rates, refining Job List filtering behavior, and debugging user data isolation.
+
+We critically evaluated AI suggestions before implementation. For example, Bayesian smoothing reduces the influence of small samples but does not establish statistical significance or predictive reliability. We therefore retained observed rates alongside adjusted estimates and introduced sample-size indicators and evidence requirements.
+
+We verified correctness through controlled application datasets, manual calculations, Job List workflow testing, backend authorization reviews, and cross-account testing with five independent user accounts.
+
+Detailed prompts, AI responses, implementation decisions, and verification procedures are documented in [ai-session.md](ai-session.md).
+
 ## Individual Contributions
 
 - **Dongxuan (Jennifer) Xie**
@@ -524,9 +536,7 @@ Unclassified applications remain included in overall application statistics. Mis
 
 All three members contributed to frontend and backend development, architectural discussions, collaborative testing, project documentation, and final delivery preparation.
 
+## Lessons Learned and Concluding Remarks
 
-## AI Summary
+<!-- TODO: All members — Complete before final submission. -->
 
-<!-- TODO: All members — Complete after the main report sections are finalized. -->
-
-<!-- TODO: Add reference to ai-session.md. -->

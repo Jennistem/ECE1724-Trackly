@@ -15,7 +15,7 @@ Trackly is a full-stack web application for managing job opportunities, tracking
 
 ## Video Demo
 
-<!-- TODO: Add video demo link after recording. -->
+[Watch the Trackly Final Project Demo on YouTube](https://youtu.be/SacBf7QZRks)
 
 ## Motivation
 

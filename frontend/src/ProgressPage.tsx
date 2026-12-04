@@ -356,11 +356,11 @@ function ProgressPage() {
   const [bulkSaving, setBulkSaving] = useState(false);
 
 
-  // Filtering and sorting change which records belong to each page.
-  useEffect(() => {
+  // Reset pagination when filtering, sorting, or page size changes.
+  const resetPagination = () => {
     setActivePage(1);
     setCompletedPage(1);
-  }, [search, locationFilter, stageFilter, sort, rowsPerPage]);
+  };
 
   const [draftNotes, setDraftNotes] = useState("");
   const [message, setMessage] = useState("");
@@ -1372,7 +1372,10 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
             id={`rows-${label.replace(/\s/g, "-")}`}
             aria-label="Rows per page"
             value={rowsPerPage}
-            onChange={(event) => setRowsPerPage(Number(event.target.value))}
+            onChange={(event) => {
+              setRowsPerPage(Number(event.target.value));
+              resetPagination();
+            }}
           >
             {[5, 8, 10, 20].map((size) => <option key={size} value={size}>{size}</option>)}
           </select>
@@ -1661,20 +1664,20 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                   aria-label="Search applications"
                   placeholder="Search jobs or companies..."
                   value={search}
-                  onChange={(event) =>
-                    setSearch(event.target.value)
-                  }
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    resetPagination();
+                  }}
                 />
 
                 <select
                   className={inputClasses}
                   aria-label="Filter by location"
                   value={locationFilter}
-                  onChange={(event) =>
-                    setLocationFilter(
-                      event.target.value
-                    )
-                  }
+                  onChange={(event) => {
+                    setLocationFilter(event.target.value);
+                    resetPagination();
+                  }}
                 >
                   <option value="">
                     All locations
@@ -1694,11 +1697,10 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                   className={inputClasses}
                   aria-label="Filter by stage"
                   value={stageFilter}
-                  onChange={(event) =>
-                    setStageFilter(
-                      event.target.value
-                    )
-                  }
+                  onChange={(event) => {
+                    setStageFilter(event.target.value);
+                    resetPagination();
+                  }}
                 >
                   <option value="">
                     All stages
@@ -1718,9 +1720,10 @@ const stages = DEFAULT_STAGES.filter((stage) => !isCompleted(stage) && stage !==
                   className={inputClasses}
                   aria-label="Sort applications"
                   value={sort}
-                  onChange={(event) =>
-                    setSort(event.target.value)
-                  }
+                  onChange={(event) => {
+                    setSort(event.target.value);
+                    resetPagination();
+                  }}
                 >
                   <option value="default">
                     Default order

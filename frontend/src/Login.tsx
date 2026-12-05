@@ -11,12 +11,14 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Handle login form submission.
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setLoading(true);
 
     try {
+      // Send login credentials to the backend.
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: {
@@ -31,6 +33,7 @@ function Login() {
 
       const data = await response.json();
 
+      // Redirect to the Job List after successful login.
       if (response.ok) {
         navigate("/jobs", { replace: true });
       } else {
@@ -88,6 +91,7 @@ function Login() {
             </Button>
         </form>
 
+        {/* Display login error messages. */}
         {message && (
             <p className="mt-[15px] text-center" role="status">
             {message}

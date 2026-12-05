@@ -10,10 +10,12 @@ function Register() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Handle registration form submission.
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
 
+    // Validate passwords before registration.
     if (password !== confirmPassword) {
       setMessage("Passwords do not match.");
       return;
@@ -27,6 +29,7 @@ function Register() {
     setLoading(true);
 
     try {
+      // Send registration details to the backend.
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: {
@@ -41,6 +44,7 @@ function Register() {
 
       const data = await response.json();
 
+      // Redirect to login after successful registration.
       if (response.ok) {
         setMessage("Account created successfully! Redirecting to login...");
 
@@ -113,6 +117,7 @@ function Register() {
           </button>
         </form>
 
+        {/* Display registration success or error messages. */}
         {message && (
         <p
             className="login-message"

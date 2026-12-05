@@ -22,6 +22,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Load attachments for the current job.
   async function loadAttachments() {
     setLoading(true);
 
@@ -46,6 +47,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
     }
   }
 
+  // Reload attachments when the job ID changes.
   useEffect(() => {
     void loadAttachments();
   }, [jobId]);
@@ -54,6 +56,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
     setError("");
     setMessage("");
 
+    // Validate file size and type before uploading.
     if (file.size > 5 * 1024 * 1024) {
       setError("File must be 5 MB or smaller.");
       return;
@@ -72,6 +75,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
       return;
     }
 
+    // Prepare the file for upload.
     const formData = new FormData();
     formData.append("file", file);
 
@@ -102,6 +106,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
     }
   }
 
+  // Download the attachment using a temporary URL.
   async function handleDownload(attachment: Attachment) {
     setError("");
 
@@ -131,6 +136,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
     }
   }
 
+  // Open the attachment in a new browser tab.
   async function handlePreview(attachment: Attachment) {
     setError("");
 
@@ -159,6 +165,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
     }
   }
 
+  // Ask for confirmation before deleting the attachment.
   async function handleDelete(attachment: Attachment) {
     const confirmed = window.confirm(
       `Delete "${attachment.filename}"? This cannot be undone.`
@@ -181,6 +188,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
         throw new Error(data?.error || "Failed to delete file.");
       }
 
+      // Update the attachment list after successful deletion.
       setAttachments((previous) =>
         previous.filter((item) => item.id !== attachment.id)
       );
@@ -259,6 +267,7 @@ function JobAttachments({ jobId }: JobAttachmentsProps) {
               </p>
 
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                {/* Show the preview button for supported file types. */}
                 {[
                 "application/pdf",
                 "image/png",

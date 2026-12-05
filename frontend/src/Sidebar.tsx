@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
@@ -23,6 +22,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const detailJobId = Number(searchParams.get("jobId"));
+    // Keep Job List active when opening job details from it.
     const openedFromJobList =
         currentPage === "progress" &&
         searchParams.get("from") === "jobs" &&
@@ -50,6 +50,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
     const [success, setSuccess] = useState("");
     const [saving, setSaving] = useState(false);
 
+    // Check the current user session.
     useEffect(() => {
         fetch("/api/auth/me", {
             credentials: "include",
@@ -71,6 +72,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
             });
     }, [navigate]);
 
+    // Load the current profile photo.
     useEffect(() => {
         let objectUrl: string | null = null;
         let cancelled = false;
@@ -92,12 +94,14 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                 }
             });
 
+        // Clean up the temporary photo URL.
         return () => {
             cancelled = true;
             if (objectUrl) URL.revokeObjectURL(objectUrl);
         };
     }, []);
 
+    // Close the account menu when clicking outside.
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
             if (
@@ -115,6 +119,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         };
     }, []);
 
+    // Reset form fields when opening account settings.
     function openAccountForm(form: AccountForm) {
         setAccountForm(form);
         setAvatarError("");
@@ -130,6 +135,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         setShowConfirmPassword(false);
     }
 
+    // Update the username.
     async function handleChangeUsername(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError("");
@@ -175,6 +181,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         }
     }
 
+    // Validate and update the password.
     async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError("");
@@ -228,6 +235,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         }
     }
 
+    // Validate and upload a new profile photo.
     async function handleAvatarUpload(file: File) {
         setAvatarError("");
         setSuccess("");
@@ -254,6 +262,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                 throw new Error(data.error || "Upload failed.");
             }
 
+            // Reload the profile photo after uploading.
             const imageResponse = await fetch("/api/auth/avatar", {
                 credentials: "include",
             });
@@ -283,6 +292,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         }
     }
 
+    // Remove the current profile photo.
     async function handleAvatarDelete() {
         setAvatarError("");
         setSuccess("");
@@ -311,6 +321,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
         }
     }
 
+    // End the user session and return to login.
     async function handleLogout() {
         try {
             const response = await fetch("/api/auth/logout", {
@@ -490,6 +501,7 @@ export default function Sidebar({ currentPage }: SidebarProps) {
                 </div>
             </aside>
 
+            {/* Render account settings in a separate modal. */}
             {accountForm && createPortal(
                 <div
                     className="trackly-modal-overlay"

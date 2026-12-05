@@ -525,9 +525,9 @@ Detailed prompts, AI responses, implementation decisions, and verification proce
   - Contributed to database design, cross-module integration, UI refinement, and integration testing.
 
 - **Yunxi (Freya) Ran**
-  - Developed the Job List module, including job creation, viewing, editing, deletion, filtering, and sorting.
-  - Implemented CSV import and downloadable templates, including input validation, duplicate detection, and import feedback.
-  - Contributed to cross-module integration, usability testing, and UI refinement.
+  - Developed the Job List module, including job creation, viewing, editing, deletion, filtering, sorting, pagination, and bulk actions.
+  - Implemented CSV import and a downloadable template, including input validation, duplicate detection, and import feedback.
+  - Contributed to database design, the shared sidebar, cross-module integration, usability testing, and UI refinement.
 
 - **Zuyu (Monica) Fu**
   - Developed session-based authentication, authorization, and account management functionality.
@@ -538,5 +538,7 @@ All three members contributed to frontend and backend development, architectural
 
 ## Lessons Learned and Concluding Remarks
 
-<!-- TODO: All members — Complete before final submission. -->
-
+- **Iterative design and collaborative problem-solving.** By conducting usability testing throughout development, we identified usability issues, discussed potential solutions as a team, and refined our design to better address user needs.
+- **Teamwork and communication.** Each team member was responsible for different features. Timely communication was essential to integrating those individual components into a cohesive and functional application.
+- **Technical integration and design decisions.** We developed a deeper understanding of the interdependencies between frontend design, backend logic, and database structure. This experience taught us to balance user needs, technical feasibility, and development constraints when making design and implementation decisions.
+- **A more structured approach to managing job searches.** Trackly brings job application management, recruitment progress tracking, and application analytics together within a unified platform. By connecting these features, Trackly helps users organize and monitor their applications, gain insights into their recruitment outcomes, and make more informed decisions. The current implementation provides a foundation for further refinement through usability testing and feature development.

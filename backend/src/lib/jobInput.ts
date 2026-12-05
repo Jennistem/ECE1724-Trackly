@@ -33,7 +33,7 @@ export function parseJobInput(input: unknown): JobInputResult {
 
     for (const field of optionalTextFields) {
         const value = body[field];
-
+        // Omitted fields keep their values on update. A blank string or null clears the field.
         if (value === undefined) continue;
 
         if (value !== null && typeof value !== "string") {
@@ -60,7 +60,7 @@ export function parseJobInput(input: unknown): JobInputResult {
             }
 
             const date = new Date(`${deadline}T00:00:00.000Z`);
-
+            // Compare the parsed date with the input to catch dates JavaScript normalizes, such as February 30.
             if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== deadline) {
                 return { error: "Deadline must be a valid date in YYYY-MM-DD format." };
             }

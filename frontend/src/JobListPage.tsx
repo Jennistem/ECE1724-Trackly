@@ -62,7 +62,7 @@ async function deleteJobRecord(jobId: number) {
     throw new Error(result?.error ?? `Could not delete job (HTTP ${response.status}).`);
   }
 }
-
+// Effective dates follow the user's local calendar day.
 function today() {
   const date = new Date();
   const year = date.getFullYear();
@@ -328,6 +328,7 @@ function App() {
 
   const [message, setMessage] = useState("");
   const busy = loading || saving || importing || updatingStageJobId !== null;
+  // Use a ref to block repeat submissions before React applies the saving state.
   const bulkInFlight = useRef(false);
   const bulkDialog = useRef<HTMLDialogElement>(null);
 
@@ -367,6 +368,7 @@ function App() {
 
   const plannedJobs = jobs.filter((job) => job.stage === "Planned");
   const applied = jobs.filter((job) => job.stage !== "Planned");
+  // Use the full Planned list so filter options stay consistent across pages.
   const locations = [...new Set(plannedJobs.flatMap((job) => job.location ? [job.location] : []))].sort();
   const categories = [...new Set(plannedJobs.flatMap((job) => job.category ? [job.category] : []))].sort();
   const selectedLocation = locations.includes(location) ? location : "";
@@ -393,6 +395,7 @@ function App() {
 
   const plannedPageCount = Math.max(1, Math.ceil(planned.length / plannedRowsPerPage));
   const appliedPageCount = Math.max(1, Math.ceil(applied.length / appliedRowsPerPage));
+  // Keep the displayed page valid when deleting or moving jobs reduces the page count.
   const safePlannedPage = Math.min(plannedPage, plannedPageCount);
   const safeAppliedPage = Math.min(appliedPage, appliedPageCount);
   const pagedPlannedJobs = planned.slice(
@@ -467,6 +470,7 @@ function App() {
           setJobs((previous) => previous.map((item) =>
             item.id === updatedJob.id ? { ...item, stage: updatedJob.stage } : item));
           successfulIds.push(job.id);
+          // A backdated Applied event can be saved without changing the current stage.
           if (updatedJob.stage !== bulkStage) {
             failures.push(`${job.company} — ${job.title}: Applied was recorded, but the current stage is ${updatedJob.stage}. Check the timeline in Application Progress.`);
           }
@@ -742,7 +746,7 @@ function App() {
       const result: CsvImportResult = await response.json();
       setImportResult(result);
       resetPlannedPageAndSelection();
-
+      // Keep the successful import result visible if refreshing the job list fails.
       try {
         const jobsResponse = await fetch("/api/jobs");
         if (!jobsResponse.ok) throw new Error("Could not refresh jobs.");
@@ -812,6 +816,7 @@ function App() {
                 disabled={importing || bulkSaving}
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
+                  // Clear the input so selecting the same file again triggers onChange.
                   event.currentTarget.value = "";
 
                   if (file) void handleCsvImport(file);

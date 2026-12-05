@@ -7,6 +7,7 @@ export async function importJobCsv(content: string, userId: number) {
     const { headers, rows } = parseJobCsv(content);
     const validationResults = rows.map((row) => parseJobCsvRow(headers, row));
 
+    // Use serializable isolation so concurrent imports cannot both accept the same job.
     return prisma.$transaction(async (tx) => {
         const existingJobs = await tx.jobRecord.findMany({
             where: { userId },
@@ -22,6 +23,7 @@ export async function importJobCsv(content: string, userId: number) {
         const issues: { record: number; reason: string }[] = [];
 
         for (const [index, result] of validationResults.entries()) {
+            // Report the data record number because a CSV record can span multiple lines.
             const record = index + 1;
 
             if ("error" in result) {

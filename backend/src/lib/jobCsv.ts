@@ -19,6 +19,7 @@ export function parseJobCsv(content: string) {
         bom: true,
         skip_empty_lines: true,
         trim: true,
+        // Report column-count errors per row so valid rows can still be imported.
         relax_column_count: true,
     });
 
@@ -51,7 +52,7 @@ export function parseJobCsvRow(headers: string[], row: string[]) {
             error: `Expected ${headers.length} columns, but found ${row.length}.`,
         };
     }
-
+    // Map fields by header name so users can reorder the CSV columns.
     const record = Object.fromEntries(
         headers.map((header, index) => [header, row[index]])
     );
@@ -79,7 +80,7 @@ type JobIdentity = {
 export function isDuplicateJob(job: JobIdentity, existingJob: JobIdentity) {
     const jobUrl = job.applicationUrl?.trim();
     const existingUrl = existingJob.applicationUrl?.trim();
-
+    // Different postings can share a company, title, and location, so compare URLs when both are present.
     if (jobUrl && existingUrl) {
         return jobUrl === existingUrl;
     }
